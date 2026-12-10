@@ -150,8 +150,8 @@ jobs:
       - name: Install with path core
         run: |
           composer config repositories.talaria path ../talaria
-          # Every SS4/SS5 release carries a Packagist security advisory; recent
-          # Composer refuses to install them unless advisory blocking is off.
+          # Older Laravel 10/11 releases (and nesbot/carbon 2.x) carry Packagist security advisories; recent
+          # Composer refuses to install them unless advisory blocking is off. Test-only installs.
           composer config policy.advisories.block false
           composer require --no-update "talaria/talaria:@dev" "illuminate/support:${{ matrix.laravel }}" "orchestra/testbench:${{ matrix.testbench }}"
           composer update --prefer-dist --no-interaction --no-progress
