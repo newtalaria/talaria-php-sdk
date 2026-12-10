@@ -7,9 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `vendor/bin/talaria-sitehost install` no longer fails the deploy when `.talaria-monitor-tokens` has a bad line. Malformed lines, invalid slugs, tokens with a bad checksum, duplicate slugs and slugs no longer in `monitors.json` are dropped (the output names the line number and slug, never the token) and those jobs register again.
+- Registering a job that has already checked in no longer fails. Registration sends `rotateMonitorToken`, so an existing monitor whose token was lost gets a new one. On HTTP 429 ("Check-ins must be at least 60 seconds apart") the installer waits for `Retry-After` plus one second (61 seconds when the server sends none) and retries at most twice, printing each wait.
+- SiteHost cron jobs no longer fail within milliseconds for lack of the container environment. SiteHost cron does not pass the container's environment variables to jobs, so commands such as `sake` started without `SS_DATABASE_*`.
+
+### Added
+
+- `vendor/bin/talaria-cron-run`, a POSIX sh runner. The installer's crontab lines now call it with `TALARIA_APP_PATH`, `TALARIA_URL` and the job's monitor token. It loads `<app>/.talaria-cron-env`, sends `in_progress`, `ok` and `error` check-ins, and exits with the job's status.
+- `<app>/.talaria-cron-env` (mode 0600): a snapshot of the container environment, written by `talaria-sitehost install` and refreshed when `talaria-sitehost-probe` starts, so restart the container to pick up changed variables. It leaves out `TALARIA_API_KEY`, monitor tokens and SSH/session variables.
+- Error check-ins carry the run duration and a log tail: `exit <code>` followed by the last stderr output, capped at 2000 bytes.
+
 ### Changed
 
-- Requires `talaria/talaria` `dev-main` while the SDKs are on the dev channel. GA restores a stable range.
+- Commands in `monitors.json` that contain `%` or a newline are rejected, because cron turns `%` into a newline.
+- `CheckInTransport::post()` now returns the response headers as well (`array{code, body, headers}`). Only code that implements the interface itself is affected.
 
 ## [3.0.3] - 2026-11-03
 
