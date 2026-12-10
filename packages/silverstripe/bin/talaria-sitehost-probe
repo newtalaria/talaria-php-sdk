@@ -51,6 +51,16 @@ $resource = [
     'deployment.environment.name' => (string) (getenv('TALARIA_ENVIRONMENT') ?: 'production'),
 ];
 
+$appPath = rtrim((string) (getenv('SITEHOST_APP_PATH') ?: ''), '/');
+if ($appPath === '') {
+    $appPath = dirname(__DIR__, 2);
+}
+try {
+    \Talaria\SilverStripe\SiteHost\SiteHostInstaller::writeCronEnvSnapshot($appPath);
+} catch (\Talaria\SilverStripe\SiteHost\SiteHostInstallException $exception) {
+    fwrite(STDERR, 'talaria-sitehost-probe: could not refresh .talaria-cron-env: ' . $exception->getMessage() . "\n");
+}
+
 while (true) {
     report($baseUrl, $apiKey, "supervisord:{$program}", programStatus($program), $resource);
     report($baseUrl, $apiKey, 'disk:/container', diskStatus('/container'), $resource);
