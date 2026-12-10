@@ -1,6 +1,10 @@
 # Changelog
 
-## 3.1.0 - Unreleased
+## Unreleased
+
+- Fixed: `TalariaClient` builds its tracer and span queue before the span error handler that uses them, so a transport error while the client is starting can no longer read an unset tracer (PHPStan `property.uninitializedReadonly`). The dev dependency range for PHPUnit is `^10.5 || ^11.0`, so the suite runs on PHP 8.1.
+
+## 3.1.0 - 2026-11-26
 
 - Grouped query spans now cover the group's wall time. When repeats of the same SQL under one parent fold into one span, the span runs from the first execution's start to the last execution's end, the convention Sentry and Datadog use. Before, it showed only the slowest run, so trace viewers drew a tiny bar and left the other runs as unexplained gaps. New attributes: `db.query.slowest_ms`, `db.query.first_start` and `db.query.last_end` (ISO 8601 UTC). `db.query.count` and `db.query.duration_sum_ms` (summed SQL time) are unchanged.
 - IB3 ingest control: `ingest_blocked` is not a permanent failure. The SDK backs off for `retryAfterSeconds` (clamped 15 minutes to 24 hours), logs one warning, and does not send in between. `GET /v1/sdk-config` `ingestBlock` can pause or resume earlier. `forbidden_origin` is a permanent in-process stop. Queues hold their buffers while paused. The host app is never blocked or crashed.

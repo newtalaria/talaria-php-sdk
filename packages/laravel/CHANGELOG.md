@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Requires `talaria/talaria` `dev-main` while the SDKs are on the dev channel. GA restores a stable range.
+- Requires a stable `talaria/talaria` range again. Version moves in step with `talaria/talaria` and `talaria/silverstripe`; no code changes.
 
 ## 3.0.3 - 2026-11-03
 
