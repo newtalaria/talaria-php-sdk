@@ -249,7 +249,10 @@ CRON;
         self::assertStringContainsString('line 1', $output);
         self::assertStringContainsString('line 3 (slug process-job-queue)', $output);
         self::assertStringContainsString('duplicate slug', $output);
-        self::assertStringContainsString('stale slug', $output);
+        self::assertStringContainsString('re-registering', $output);
+        self::assertStringContainsString('line 6 (slug old-removed-job)', $output);
+        self::assertStringContainsString('slug no longer in monitors.json; removed', $output);
+        self::assertStringNotContainsString('old-removed-job): stale slug', $output);
         self::assertStringNotContainsString($goodA, $output);
         self::assertStringNotContainsString($goodB, $output);
         self::assertSame(1, $calls);
@@ -291,8 +294,8 @@ CRON;
             $lines[] = $line;
         });
         $installer->install();
-        self::assertSame([7, 7], $slept);
-        self::assertStringContainsString('retrying in 7s (attempt 1 of 2)', implode("\n", $lines));
+        self::assertSame([8, 8], $slept);
+        self::assertStringContainsString('retrying in 8s (attempt 1 of 2)', implode("\n", $lines));
         self::assertStringContainsString(SiteHostInstaller::CRON_BEGIN, (string) file_get_contents($this->root . '/cron/crontab'));
     }
 

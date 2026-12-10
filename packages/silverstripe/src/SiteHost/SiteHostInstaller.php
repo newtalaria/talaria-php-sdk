@@ -677,6 +677,14 @@ final class SiteHostInstaller
     private function emitDrop(int $lineNumber, ?string $slug, string $reason): void
     {
         $suffix = $slug !== null ? ' (slug ' . $slug . ')' : '';
+        if ($reason === 'stale slug') {
+            $this->emitLine(
+                'talaria: dropped monitor token line ' . $lineNumber . $suffix
+                . ': slug no longer in monitors.json; removed',
+            );
+
+            return;
+        }
         $this->emitLine(
             'talaria: dropped monitor token line ' . $lineNumber . $suffix . ': ' . $reason . '; re-registering',
         );
@@ -706,7 +714,7 @@ final class SiteHostInstaller
     {
         $header = $result['headers']['retry-after'] ?? '';
         if ($header !== '' && preg_match('/^\d+$/', $header) === 1) {
-            return max(1, min(120, (int) $header));
+            return self::sleepAfterRetryAfter((int) $header);
         }
         try {
             $data = json_decode($result['body'], true, 32, JSON_THROW_ON_ERROR);
@@ -719,11 +727,16 @@ final class SiteHostInstaller
         foreach (['retryAfter', 'retry-after', 'retry_after'] as $key) {
             $value = $data[$key] ?? null;
             if (is_int($value) || (is_string($value) && preg_match('/^\d+$/', $value) === 1)) {
-                return max(1, min(120, (int) $value));
+                return self::sleepAfterRetryAfter((int) $value);
             }
         }
 
         return 61;
+    }
+
+    private static function sleepAfterRetryAfter(int $retryAfterSeconds): int
+    {
+        return max(1, min(120, $retryAfterSeconds + 1));
     }
 
     /**
