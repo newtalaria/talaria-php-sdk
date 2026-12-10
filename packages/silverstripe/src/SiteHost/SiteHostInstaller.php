@@ -8,7 +8,7 @@ use Talaria\Monitor\MonitorCheckIn;
 
 /**
  * Reconciles SiteHost crontab check-ins and the supervisord probe.
- * Cron sends check-ins with curl. The deploy action owns the log collector.
+ * Cron runs jobs via vendor/bin/talaria-cron-run. The deploy action owns the log collector.
  */
 final class SiteHostInstaller
 {
@@ -133,7 +133,8 @@ final class SiteHostInstaller
                 $this->writeTokens($this->tokensForJobs($jobs, $tokens));
             }
             $existing = is_file($this->cronPath) ? (string) file_get_contents($this->cronPath) : '';
-            $cron = self::reconcileCrontab($existing, $jobs, $baseUrl, $tokens);
+            self::writeCronEnvSnapshot($this->appPath);
+            $cron = self::reconcileCrontab($existing, $jobs, $baseUrl, $tokens, $this->appPath);
             $this->atomicWrite($this->cronPath, $cron, 0644);
         }
 
@@ -200,8 +201,13 @@ final class SiteHostInstaller
      * @param list<array{slug: string, crontab: string, command: string}> $jobs
      * @param array<string, string> $tokens
      */
-    public static function reconcileCrontab(string $existing, array $jobs, string $baseUrl, array $tokens): string
-    {
+    public static function reconcileCrontab(
+        string $existing,
+        array $jobs,
+        string $baseUrl,
+        array $tokens,
+        string $appPath,
+    ): string {
         $baseUrl = rtrim($baseUrl, '/');
         $lines = self::splitLines($existing);
         $lines = self::stripManagedCron($lines);
@@ -212,7 +218,14 @@ final class SiteHostInstaller
             if (!\Talaria\Credential::isMonitorToken($token)) {
                 throw new SiteHostInstallException('No monitor token for ' . $job['slug']);
             }
-            $block[] = self::crontabLine($job['crontab'], $job['command'], $token, $baseUrl, $job['slug']);
+            $block[] = self::crontabLine(
+                $job['crontab'],
+                $job['command'],
+                $token,
+                $baseUrl,
+                $job['slug'],
+                $appPath,
+            );
         }
         $block[] = self::CRON_END;
         while ($lines !== [] && trim((string) end($lines)) === '') {
@@ -363,6 +376,49 @@ final class SiteHostInstaller
         if (str_contains($command, "\n") || str_contains($command, "\r") || str_contains($command, '#')) {
             throw new SiteHostInstallException('monitors.json command is invalid for ' . $slug);
         }
+        if (str_contains($command, '%')) {
+            throw new SiteHostInstallException('monitors.json command cannot contain % for ' . $slug);
+        }
+    }
+
+    public static function writeCronEnvSnapshot(string $appPath): void
+    {
+        $appPath = rtrim($appPath, '/');
+        if ($appPath === '' || str_contains($appPath, "\n") || str_contains($appPath, "'")) {
+            throw new SiteHostInstallException('Application path cannot be written into .talaria-cron-env');
+        }
+        $path = $appPath . '/.talaria-cron-env';
+        $excludeExact = [
+            'PWD' => true,
+            'OLDPWD' => true,
+            'SHLVL' => true,
+            '_' => true,
+            'TERM' => true,
+            'PS1' => true,
+            'TALARIA_API_KEY' => true,
+        ];
+        $vars = getenv();
+        if (!is_array($vars)) {
+            $vars = [];
+        }
+        ksort($vars);
+        $lines = [];
+        foreach ($vars as $name => $value) {
+            if (!is_string($name) || !is_string($value)) {
+                continue;
+            }
+            if (isset($excludeExact[$name]) || str_starts_with($name, 'SSH_')) {
+                continue;
+            }
+            $lines[] = 'export ' . $name . '=' . self::shellSingleQuote($value);
+        }
+        $body = $lines === [] ? '' : implode("\n", $lines) . "\n";
+        self::atomicWriteFile($path, $body, 0600);
+    }
+
+    private static function shellSingleQuote(string $value): string
+    {
+        return "'" . str_replace("'", "'\\''", $value) . "'";
     }
 
     private static function assertApiKey(string $apiKey): void
@@ -465,14 +521,15 @@ final class SiteHostInstaller
         string $token,
         string $url,
         string $slug,
+        string $appPath,
     ): string {
-        $checkInUrl = $url . '/v1/check-ins';
-        $curl = "curl -fsS -m 15 -X POST -H 'Authorization: Bearer {$token}' -H 'Content-Type: application/json'";
+        $appPath = rtrim($appPath, '/');
+        $runner = $appPath . '/vendor/bin/talaria-cron-run';
 
-        return $schedule . ' ' . $curl . " -d '{\"status\":\"in_progress\"}' '{$checkInUrl}'; "
-            . $command . '; talaria_status=$?; if [ "$talaria_status" -eq 0 ]; then '
-            . $curl . " -d '{\"status\":\"ok\"}' '{$checkInUrl}'; else "
-            . $curl . " -d '{\"status\":\"error\"}' '{$checkInUrl}'; fi; exit \"\$talaria_status\" # talaria-monitor:{$slug}";
+        return $schedule . ' TALARIA_MONITOR_TOKEN=' . escapeshellarg($token)
+            . ' TALARIA_URL=' . escapeshellarg($url)
+            . ' ' . escapeshellarg($runner) . ' ' . escapeshellarg($slug) . ' ' . escapeshellarg($command)
+            . ' # talaria-monitor:' . $slug;
     }
 
     private static function monitorTokenFrom(string $body): string
@@ -693,6 +750,11 @@ final class SiteHostInstaller
     }
 
     private function atomicWrite(string $path, string $body, int $mode): void
+    {
+        self::atomicWriteFile($path, $body, $mode);
+    }
+
+    private static function atomicWriteFile(string $path, string $body, int $mode): void
     {
         $directory = dirname($path);
         if (!is_dir($directory)) {

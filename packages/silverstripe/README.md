@@ -41,7 +41,7 @@ Optional YAML for log level, service name, and browser inject is in the [Silvers
 
 ## SiteHost
 
-`vendor/bin/talaria-sitehost install` reads `talaria/sitehost/monitors.json` and reconciles one crontab block and the supervisord probe. Registration uses a `tal_sk_` key on `POST /v1/monitors/{slug}/check-ins`. Cron lines check in with the stored `tal_mon_` token: `Authorization: Bearer` to `POST /v1/check-ins`. A second run reuses those tokens. The SiteHost deploy action runs this command, and that action also installs the log collector.
+`vendor/bin/talaria-sitehost install` reads `talaria/sitehost/monitors.json` and reconciles one crontab block and the supervisord probe. Registration uses a `tal_sk_` key on `POST /v1/monitors/{slug}/check-ins` with `rotateMonitorToken: true` when a new token is needed. Bad lines in `.talaria-monitor-tokens` are dropped and those jobs re-register; HTTP 429 during registration is retried twice using `Retry-After` (or 61 seconds when absent). Cron jobs run via `vendor/bin/talaria-cron-run`, which sources `<app>/.talaria-cron-env` (written at install and refreshed when `talaria-sitehost-probe` starts), sends `in_progress` / `ok` / `error` check-ins with the per-job `tal_mon_` token on `POST /v1/check-ins`, and includes exit code plus stderr tail on failures. A second install reuses valid monitor tokens. Restart the container (or supervisord probe) to refresh environment snapshots without redeploying. The SiteHost deploy action runs install, and that action also installs the log collector.
 
 ## License
 

@@ -59,8 +59,9 @@ CRON;
             'process-job-queue' => \Talaria\Credential::exampleMonitor(),
             'sync-careers' => \Talaria\Credential::exampleMonitor('nz1', str_repeat('b', 43)),
         ];
-        $once = SiteHostInstaller::reconcileCrontab($legacy, $jobs, 'https://ingest.newtalaria.com', $tokens);
-        $twice = SiteHostInstaller::reconcileCrontab($once, $jobs, 'https://ingest.newtalaria.com/', $tokens);
+        $app = '/container/application';
+        $once = SiteHostInstaller::reconcileCrontab($legacy, $jobs, 'https://ingest.newtalaria.com', $tokens, $app);
+        $twice = SiteHostInstaller::reconcileCrontab($once, $jobs, 'https://ingest.newtalaria.com/', $tokens, $app);
 
         self::assertSame($once, $twice);
         self::assertSame(1, substr_count($twice, SiteHostInstaller::CRON_BEGIN));
@@ -69,7 +70,9 @@ CRON;
         self::assertStringContainsString('# talaria-sitehost retired * * * * * cd /container/application && vendor/bin/sake dev/tasks/ProcessJobQueueTask', $twice);
         self::assertStringContainsString('SomethingElse', $twice);
         self::assertDoesNotMatchRegularExpression('/^0 1 \* \* \* cd /m', $twice);
-        self::assertStringContainsString("https://ingest.newtalaria.com/v1/check-ins", $twice);
+        self::assertStringContainsString('talaria-cron-run', $twice);
+        self::assertStringNotContainsString('curl -fsS', $twice);
+        self::assertStringContainsString('TALARIA_URL=', $twice);
     }
 
     public function testExistingMonitorLinesFoldIntoOneBlock(): void
@@ -78,7 +81,7 @@ CRON;
         $existing = "* * * * * curl https://api.example/v1/check-ins; cd /container/application && vendor/bin/sake dev/tasks/ProcessJobQueueTask; exit 0 # talaria-monitor:process-job-queue\n";
         $once = SiteHostInstaller::reconcileCrontab($existing, $jobs, 'https://ingest.newtalaria.com', [
             'process-job-queue' => \Talaria\Credential::exampleMonitor(),
-        ]);
+        ], '/container/application');
 
         self::assertSame(1, substr_count($once, 'ProcessJobQueueTask'));
         self::assertStringContainsString(SiteHostInstaller::CRON_BEGIN, $once);
@@ -342,6 +345,87 @@ CRON;
         self::assertSame(2, count($slept));
         self::assertSame(3, $calls);
         self::assertStringNotContainsString('talaria-sitehost begin', (string) file_get_contents($cron));
+    }
+
+    public function testCommandWithPercentFails(): void
+    {
+        $this->expectException(SiteHostInstallException::class);
+        $this->expectExceptionMessage('cannot contain %');
+        SiteHostInstaller::parseSpec(json_encode([
+            'jobs' => [[
+                'slug' => 'nightly',
+                'crontab' => '0 0 * * *',
+                'command' => 'echo %date%',
+            ]],
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    public function testCronEnvSnapshotExcludesSecretsAndRoundTrips(): void
+    {
+        $app = $this->root . '/app';
+        $previousKey = getenv('TALARIA_API_KEY');
+        $previousDb = getenv('SS_DATABASE_SERVER');
+        $previousQuote = getenv('TALARIA_SNAPSHOT_QUOTE');
+        $previousPwd = getenv('PWD');
+        putenv('TALARIA_API_KEY=tal_sk_prod_nz1_should-not-appear');
+        putenv('SS_DATABASE_SERVER=db.internal.example');
+        putenv('TALARIA_SNAPSHOT_QUOTE=it\'s $HOME');
+        putenv('PWD=/should-not-export');
+        try {
+            SiteHostInstaller::writeCronEnvSnapshot($app);
+        } finally {
+            if ($previousKey === false) {
+                putenv('TALARIA_API_KEY');
+            } else {
+                putenv('TALARIA_API_KEY=' . $previousKey);
+            }
+            if ($previousDb === false) {
+                putenv('SS_DATABASE_SERVER');
+            } else {
+                putenv('SS_DATABASE_SERVER=' . $previousDb);
+            }
+            if ($previousQuote === false) {
+                putenv('TALARIA_SNAPSHOT_QUOTE');
+            } else {
+                putenv('TALARIA_SNAPSHOT_QUOTE=' . $previousQuote);
+            }
+            if ($previousPwd === false) {
+                putenv('PWD');
+            } else {
+                putenv('PWD=' . $previousPwd);
+            }
+        }
+
+        $path = $app . '/.talaria-cron-env';
+        self::assertFileExists($path);
+        self::assertSame(0600, fileperms($path) & 0777);
+        $content = (string) file_get_contents($path);
+        self::assertStringNotContainsString('TALARIA_API_KEY', $content);
+        self::assertStringNotContainsString('should-not-appear', $content);
+        self::assertStringNotContainsString('export PWD=', $content);
+        $roundTrip = shell_exec(
+            'sh -c ' . escapeshellarg('. ' . $path . '; printf %s "$SS_DATABASE_SERVER"'),
+        );
+        self::assertSame('db.internal.example', $roundTrip);
+        $quoted = shell_exec(
+            'sh -c ' . escapeshellarg('. ' . $path . '; printf %s "$TALARIA_SNAPSHOT_QUOTE"'),
+        );
+        self::assertSame("it's \$HOME", $quoted);
+    }
+
+    public function testInstallWritesCronEnvSnapshot(): void
+    {
+        $this->writeSingleJobSpec();
+        file_put_contents($this->root . '/supervisor/supervisord.conf', "[program:cron]\ncommand=cron -f\n");
+        putenv('SS_DATABASE_SERVER=install-snapshot-db');
+        $transport = self::transport(static fn (): array => [
+            'code' => 200,
+            'body' => json_encode(['monitorToken' => \Talaria\Credential::exampleMonitor()], JSON_THROW_ON_ERROR),
+            'headers' => [],
+        ]);
+        $this->installer($transport)->install();
+        self::assertFileExists($this->root . '/app/.talaria-cron-env');
+        self::assertSame(0600, fileperms($this->root . '/app/.talaria-cron-env') & 0777);
     }
 
     public function testRegistration500DoesNotRetry(): void

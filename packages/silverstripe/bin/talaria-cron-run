@@ -1,0 +1,118 @@
+#!/bin/sh
+# SiteHost cron job runner: sources .talaria-cron-env, sends monitor check-ins, runs the job.
+# JSON request bodies are built with php -r (php is required on SiteHost app containers).
+
+if [ "$#" -lt 2 ]; then
+	echo "Usage: talaria-cron-run slug command" >&2
+	exit 1
+fi
+
+slug=$1
+command=$2
+
+runner_dir=$(CDPATH= cd "$(dirname "$0")" && pwd)
+app_root=$(CDPATH= cd "$runner_dir/.." && pwd)
+env_file="$app_root/.talaria-cron-env"
+if [ -r "$env_file" ]; then
+	# shellcheck disable=SC1090
+	. "$env_file"
+fi
+
+token=${TALARIA_MONITOR_TOKEN:-}
+base_url=${TALARIA_URL:-}
+if [ -z "$token" ] || [ -z "$base_url" ]; then
+	echo "talaria-cron-run: TALARIA_MONITOR_TOKEN and TALARIA_URL are required" >&2
+	exit 1
+fi
+
+check_in_url=$(printf '%s' "$base_url" | sed 's#/*$##')/v1/check-ins
+
+post_checkin_body() {
+	body="$1"
+	if [ -z "$body" ]; then
+		return 0
+	fi
+	curl -fsS -m 15 -X POST \
+		-H "Authorization: Bearer $token" \
+		-H "Content-Type: application/json" \
+		-d "$body" \
+		"$check_in_url" >/dev/null 2>&1 || true
+}
+
+post_checkin() {
+	export TALARIA_CRON_POST_STATUS="$1"
+	export TALARIA_CRON_POST_DURATION="$2"
+	body=$(php -r '
+$payload = ["status" => (string) getenv("TALARIA_CRON_POST_STATUS")];
+$duration = getenv("TALARIA_CRON_POST_DURATION");
+if (is_string($duration) && $duration !== "") {
+    $payload["durationSeconds"] = (int) $duration;
+}
+echo json_encode($payload, JSON_UNESCAPED_UNICODE);
+') || return 0
+	post_checkin_body "$body"
+}
+
+stderr_file=$(mktemp "${TMPDIR:-/tmp}/talaria-cron-stderr.XXXXXX") || exit 1
+trap 'rm -f "$stderr_file"' EXIT INT HUP TERM
+
+post_checkin in_progress
+
+start_epoch=$(date +%s 2>/dev/null || echo 0)
+
+job_exit=0
+fifo=$(mktemp -u "${TMPDIR:-/tmp}/talaria-cron-fifo.XXXXXX") || exit 1
+mkfifo "$fifo" || exit 1
+tee "$stderr_file" < "$fifo" >&2 &
+tee_pid=$!
+/bin/sh -c "$command" 2>"$fifo" || job_exit=$?
+wait "$tee_pid" 2>/dev/null || true
+rm -f "$fifo"
+
+end_epoch=$(date +%s 2>/dev/null || echo 0)
+duration=$((end_epoch - start_epoch))
+
+if [ "$job_exit" -eq 0 ]; then
+	post_checkin ok "$duration"
+	exit 0
+fi
+
+TALARIA_CRON_EXIT=$job_exit
+export TALARIA_CRON_EXIT
+TALARIA_CRON_DURATION=$duration
+export TALARIA_CRON_DURATION
+TALARIA_CRON_STDERR_FILE=$stderr_file
+export TALARIA_CRON_STDERR_FILE
+body=$(php -r '
+$code = (int) getenv("TALARIA_CRON_EXIT");
+$path = getenv("TALARIA_CRON_STDERR_FILE");
+$stderr = "";
+if (is_string($path) && $path !== "" && is_file($path)) {
+    $raw = file_get_contents($path);
+    if (is_string($raw)) {
+        $stderr = $raw;
+    }
+}
+if (function_exists("mb_convert_encoding") && !mb_check_encoding($stderr, "UTF-8")) {
+    $stderr = mb_convert_encoding($stderr, "UTF-8", "UTF-8");
+}
+$tail = $stderr;
+$max = 2000;
+$prefix = "exit " . $code . "\n";
+$budget = $max - strlen($prefix);
+if ($budget < 0) {
+    $budget = 0;
+}
+if (strlen($tail) > $budget) {
+    $tail = substr($tail, -$budget);
+}
+$payload = [
+    "status" => "error",
+    "durationSeconds" => (int) getenv("TALARIA_CRON_DURATION"),
+    "logTail" => $prefix . $tail,
+];
+echo json_encode($payload, JSON_UNESCAPED_UNICODE);
+')
+
+post_checkin_body "$body"
+exit "$job_exit"
