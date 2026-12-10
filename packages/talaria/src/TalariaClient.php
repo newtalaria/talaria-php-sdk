@@ -167,13 +167,31 @@ final class TalariaClient
                 );
         }
 
+        $isPaused = fn (): bool => $this->blockGate->isBlocked();
+        /** @var (callable(TransportException): void)|null $spanErrorHandler */
+        $spanErrorHandler = null;
+        $onSpanError = static function (TransportException $e) use (&$spanErrorHandler): void {
+            if ($spanErrorHandler !== null) {
+                $spanErrorHandler($e);
+            }
+        };
+        $this->spanQueue = $spanQueue ?? new SpanQueue(
+            $spanTransport,
+            $this->config->maxBatchSize,
+            $this->config->flushIntervalMs,
+            $clock,
+            $onSpanError,
+            $isPaused,
+        );
+        $this->tracer = new Tracer($this->config, $this->spanQueue, $this->identity);
+        $spanErrorHandler = function (TransportException $e): void {
+            $this->handleTransportError($e, 'spans');
+            FailSafe::logRateLimited('spans', $e->getMessage());
+        };
+
         $onError = function (TransportException $e): void {
             $this->handleTransportError($e, 'events');
             FailSafe::logRateLimited('events', $e->getMessage());
-        };
-        $onSpanError = function (TransportException $e): void {
-            $this->handleTransportError($e, 'spans');
-            FailSafe::logRateLimited('spans', $e->getMessage());
         };
         $onAnalyticsError = function (TransportException $e): void {
             $this->handleTransportError($e, 'analytics');
@@ -190,22 +208,12 @@ final class TalariaClient
                 );
         }
 
-        $isPaused = fn (): bool => $this->blockGate->isBlocked();
         $this->queue = $queue ?? new EventQueue(
             $transport,
             $this->config->maxBatchSize,
             $this->config->flushIntervalMs,
             $clock,
             $onError,
-            $isPaused,
-        );
-
-        $this->spanQueue = $spanQueue ?? new SpanQueue(
-            $spanTransport,
-            $this->config->maxBatchSize,
-            $this->config->flushIntervalMs,
-            $clock,
-            $onSpanError,
             $isPaused,
         );
 
@@ -218,7 +226,6 @@ final class TalariaClient
             $isPaused,
         );
 
-        $this->tracer = new Tracer($this->config, $this->spanQueue, $this->identity);
         $this->analytics = new Analytics(
             $this->config,
             $this->identity,
@@ -1166,7 +1173,9 @@ final class TalariaClient
     private function disableSpans(): void
     {
         $this->spansDisabled = true;
-        $this->tracer->disableIngest();
+        if (isset($this->tracer)) {
+            $this->tracer->disableIngest();
+        }
     }
 
     /**
