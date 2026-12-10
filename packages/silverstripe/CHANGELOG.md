@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-10
+
 ### Fixed
 
 - `vendor/bin/talaria-sitehost install` no longer fails the deploy when `.talaria-monitor-tokens` has a bad line. Malformed lines, invalid slugs, tokens with a bad checksum, duplicate slugs and slugs no longer in `monitors.json` are dropped (the output names the line number and slug, never the token) and those jobs register again.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.1.1 - 2026-12-10
+
 - Fixed: `TalariaClient` builds its tracer and span queue before the span error handler that uses them, so a transport error while the client is starting can no longer read an unset tracer (PHPStan `property.uninitializedReadonly`). The dev dependency range for PHPUnit is `^10.5 || ^11.0`, so the suite runs on PHP 8.1.
 
 ## 3.1.0 - 2026-11-26
