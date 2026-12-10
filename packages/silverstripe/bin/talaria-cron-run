@@ -10,16 +10,29 @@ fi
 slug=$1
 command=$2
 
-runner_dir=$(CDPATH= cd "$(dirname "$0")" && pwd)
-app_root=$(CDPATH= cd "$runner_dir/.." && pwd)
+app_root=${TALARIA_APP_PATH:-}
+if [ -z "$app_root" ]; then
+	echo "talaria-cron-run: TALARIA_APP_PATH is required" >&2
+	exit 1
+fi
+
+crontab_token=${TALARIA_MONITOR_TOKEN:-}
+crontab_url=${TALARIA_URL:-}
+crontab_app_path=$app_root
+
 env_file="$app_root/.talaria-cron-env"
 if [ -r "$env_file" ]; then
 	# shellcheck disable=SC1090
 	. "$env_file"
 fi
 
-token=${TALARIA_MONITOR_TOKEN:-}
-base_url=${TALARIA_URL:-}
+TALARIA_MONITOR_TOKEN=$crontab_token
+TALARIA_URL=$crontab_url
+TALARIA_APP_PATH=$crontab_app_path
+export TALARIA_MONITOR_TOKEN TALARIA_URL TALARIA_APP_PATH
+
+token=$crontab_token
+base_url=$crontab_url
 if [ -z "$token" ] || [ -z "$base_url" ]; then
 	echo "talaria-cron-run: TALARIA_MONITOR_TOKEN and TALARIA_URL are required" >&2
 	exit 1
@@ -48,7 +61,12 @@ $duration = getenv("TALARIA_CRON_POST_DURATION");
 if (is_string($duration) && $duration !== "") {
     $payload["durationSeconds"] = (int) $duration;
 }
-echo json_encode($payload, JSON_UNESCAPED_UNICODE);
+$flags = JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
+$json = json_encode($payload, $flags);
+if ($json === false) {
+    $json = json_encode(["status" => (string) getenv("TALARIA_CRON_POST_STATUS")], $flags);
+}
+echo $json === false ? "" : $json;
 ') || return 0
 	post_checkin_body "$body"
 }
@@ -93,9 +111,6 @@ if (is_string($path) && $path !== "" && is_file($path)) {
         $stderr = $raw;
     }
 }
-if (function_exists("mb_convert_encoding") && !mb_check_encoding($stderr, "UTF-8")) {
-    $stderr = mb_convert_encoding($stderr, "UTF-8", "UTF-8");
-}
 $tail = $stderr;
 $max = 2000;
 $prefix = "exit " . $code . "\n";
@@ -111,7 +126,15 @@ $payload = [
     "durationSeconds" => (int) getenv("TALARIA_CRON_DURATION"),
     "logTail" => $prefix . $tail,
 ];
-echo json_encode($payload, JSON_UNESCAPED_UNICODE);
+$flags = JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
+$json = json_encode($payload, $flags);
+if ($json === false) {
+    $json = json_encode([
+        "status" => "error",
+        "logTail" => "exit " . $code,
+    ], $flags);
+}
+echo $json === false ? "" : $json;
 ')
 
 post_checkin_body "$body"

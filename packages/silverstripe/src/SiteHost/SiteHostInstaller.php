@@ -396,6 +396,7 @@ final class SiteHostInstaller
             'TERM' => true,
             'PS1' => true,
             'TALARIA_API_KEY' => true,
+            'TALARIA_MONITOR_TOKEN' => true,
         ];
         $vars = getenv();
         if (!is_array($vars)) {
@@ -414,6 +415,12 @@ final class SiteHostInstaller
         }
         $body = $lines === [] ? '' : implode("\n", $lines) . "\n";
         self::atomicWriteFile($path, $body, 0600);
+        if (function_exists('posix_getuid') && posix_getuid() === 0) {
+            $owner = @fileowner($appPath);
+            if (is_int($owner) && $owner >= 0) {
+                @chown($path, $owner);
+            }
+        }
     }
 
     private static function shellSingleQuote(string $value): string
@@ -526,7 +533,8 @@ final class SiteHostInstaller
         $appPath = rtrim($appPath, '/');
         $runner = $appPath . '/vendor/bin/talaria-cron-run';
 
-        return $schedule . ' TALARIA_MONITOR_TOKEN=' . escapeshellarg($token)
+        return $schedule . ' TALARIA_APP_PATH=' . escapeshellarg($appPath)
+            . ' TALARIA_MONITOR_TOKEN=' . escapeshellarg($token)
             . ' TALARIA_URL=' . escapeshellarg($url)
             . ' ' . escapeshellarg($runner) . ' ' . escapeshellarg($slug) . ' ' . escapeshellarg($command)
             . ' # talaria-monitor:' . $slug;

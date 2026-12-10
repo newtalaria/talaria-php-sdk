@@ -73,6 +73,7 @@ CRON;
         self::assertStringContainsString('talaria-cron-run', $twice);
         self::assertStringNotContainsString('curl -fsS', $twice);
         self::assertStringContainsString('TALARIA_URL=', $twice);
+        self::assertStringContainsString('TALARIA_APP_PATH=' . escapeshellarg($app), $twice);
     }
 
     public function testExistingMonitorLinesFoldIntoOneBlock(): void
@@ -367,13 +368,20 @@ CRON;
         $previousDb = getenv('SS_DATABASE_SERVER');
         $previousQuote = getenv('TALARIA_SNAPSHOT_QUOTE');
         $previousPwd = getenv('PWD');
+        $previousMonitor = getenv('TALARIA_MONITOR_TOKEN');
         putenv('TALARIA_API_KEY=tal_sk_prod_nz1_should-not-appear');
+        putenv('TALARIA_MONITOR_TOKEN=' . \Talaria\Credential::exampleMonitor());
         putenv('SS_DATABASE_SERVER=db.internal.example');
         putenv('TALARIA_SNAPSHOT_QUOTE=it\'s $HOME');
         putenv('PWD=/should-not-export');
         try {
             SiteHostInstaller::writeCronEnvSnapshot($app);
         } finally {
+            if ($previousMonitor === false) {
+                putenv('TALARIA_MONITOR_TOKEN');
+            } else {
+                putenv('TALARIA_MONITOR_TOKEN=' . $previousMonitor);
+            }
             if ($previousKey === false) {
                 putenv('TALARIA_API_KEY');
             } else {
@@ -401,6 +409,7 @@ CRON;
         self::assertSame(0600, fileperms($path) & 0777);
         $content = (string) file_get_contents($path);
         self::assertStringNotContainsString('TALARIA_API_KEY', $content);
+        self::assertStringNotContainsString('TALARIA_MONITOR_TOKEN', $content);
         self::assertStringNotContainsString('should-not-appear', $content);
         self::assertStringNotContainsString('export PWD=', $content);
         $roundTrip = shell_exec(
