@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Requires `talaria/talaria` `dev-main` while the SDKs are on the dev channel. GA restores a stable range.
+
 ## 3.0.3 - 2026-11-03
 
 - Release 3.0.3.

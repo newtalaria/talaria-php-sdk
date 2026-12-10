@@ -16,6 +16,16 @@ composer require talaria/laravel:^3.0
 composer require talaria/talaria:^3.0
 ```
 
+**Dev channel:** to track `main` before GA, name both the adapter and `talaria/talaria` in your root `composer.json` (Composer ignores stability flags declared inside dependencies):
+
+```bash
+composer require talaria/silverstripe:dev-main talaria/talaria:dev-main
+composer require talaria/laravel:dev-main talaria/talaria:dev-main
+composer require talaria/talaria:dev-main
+```
+
+`dev-main` moves on every push — pin `dev-main#<sha>` for reproducible builds. Stable 3.x tags (`^3.0`) remain available.
+
 3.0 is a breaking release for the TIS hard cut: checksummed `tal_sk_` / `tal_pk_` keys, an ingest host derived from the key's cell, `TALARIA_URL` as the only override, no DSN, and a separate `TALARIA_BROWSER_API_KEY` (`tal_pk_` only) for the browser. See each package's CHANGELOG.
 
 Source: [github.com/newtalaria/talaria-php-sdk](https://github.com/newtalaria/talaria-php-sdk) · Dashboard: [one.newtalaria.com](https://one.newtalaria.com)
