@@ -7,7 +7,7 @@ namespace Talaria\SilverStripe\SiteHost;
 interface CheckInTransport
 {
     /**
-     * @return array{code: int, body: string}
+     * @return array{code: int, body: string, headers: array<string, string>}
      */
     public function post(string $url, string $apiKey, string $json): array;
 }

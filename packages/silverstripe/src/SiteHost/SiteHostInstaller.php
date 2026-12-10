@@ -30,6 +30,8 @@ final class SiteHostInstaller
         private readonly string $apiKey,
         private readonly CheckInTransport $transport,
         private readonly bool $probeOnly = false,
+        private $sleep = null,
+        private $emit = null,
     ) {
     }
 
@@ -44,7 +46,13 @@ final class SiteHostInstaller
             return 1;
         }
         try {
-            self::fromEnvironment()->install();
+            self::fromEnvironment(
+                null,
+                null,
+                static function (string $line): void {
+                    fwrite(STDERR, $line . "\n");
+                },
+            )->install();
         } catch (SiteHostInstallException $exception) {
             fwrite(STDERR, $exception->getMessage() . "\n");
 
@@ -54,7 +62,11 @@ final class SiteHostInstaller
         return 0;
     }
 
-    public static function fromEnvironment(?CheckInTransport $transport = null): self
+    public static function fromEnvironment(
+        ?CheckInTransport $transport = null,
+        ?callable $sleep = null,
+        ?callable $emit = null,
+    ): self
     {
         $app = rtrim((string) getenv('SITEHOST_APP_PATH'), '/');
         if ($app === '') {
@@ -81,6 +93,8 @@ final class SiteHostInstaller
             $apiKey,
             $transport ?? new PhpStreamCheckInTransport(),
             getenv('TALARIA_INSTALL_PROBE') === 'true',
+            $sleep,
+            $emit,
         );
     }
 
@@ -108,7 +122,8 @@ final class SiteHostInstaller
         if ($jobs !== []) {
             $baseUrl = rtrim($this->url, '/');
             self::assertApiKey($this->apiKey);
-            $tokens = $this->readTokens();
+            $jobSlugs = array_map(static fn (array $job): string => $job['slug'], $jobs);
+            $tokens = $this->readTokens($jobSlugs);
             foreach ($jobs as $job) {
                 $slug = $job['slug'];
                 if (($tokens[$slug] ?? '') !== '') {
@@ -271,19 +286,34 @@ final class SiteHostInstaller
             $schedule['maxRuntimeSeconds'] = $job['maxRuntimeSeconds'];
         }
         $slug = $job['slug'];
-        $json = json_encode(MonitorCheckIn::payload($slug, 'ok', $schedule));
+        $payload = MonitorCheckIn::payload($slug, 'ok', $schedule);
+        $payload['rotateMonitorToken'] = true;
+        $json = json_encode($payload);
         if (!is_string($json)) {
             throw new SiteHostInstallException('Could not encode the check-in for ' . $slug);
         }
-        $result = $this->transport->post($base . '/v1/monitors/' . rawurlencode($slug) . '/check-ins', $this->apiKey, $json);
-        $token = self::monitorTokenFrom($result['body']);
-        if (!\Talaria\Credential::isMonitorToken($token)) {
+        $url = $base . '/v1/monitors/' . rawurlencode($slug) . '/check-ins';
+        $attempt = 0;
+        while (true) {
+            $result = $this->transport->post($url, $this->apiKey, $json);
+            $token = self::monitorTokenFrom($result['body']);
+            if (\Talaria\Credential::isMonitorToken($token)) {
+                return $token;
+            }
+            if ($result['code'] === 429 && $attempt < 2) {
+                $seconds = self::retryAfterSeconds($result);
+                $this->emitLine(
+                    'talaria: ' . $slug . ' check-in rate limited (HTTP 429); retrying in '
+                    . $seconds . 's (attempt ' . ($attempt + 1) . ' of 2)',
+                );
+                $this->sleepSeconds($seconds);
+                $attempt++;
+                continue;
+            }
             throw new SiteHostInstallException(
                 'Check-in for ' . $job['slug'] . ' failed: HTTP ' . $result['code'] . ' ' . self::errorDetail($result['body']),
             );
         }
-
-        return $token;
     }
 
     /**
@@ -498,36 +528,137 @@ final class SiteHostInstaller
     }
 
     /**
+     * @param list<string> $jobSlugs
      * @return array<string, string>
      */
-    private function readTokens(): array
+    private function readTokens(array $jobSlugs): array
     {
         if (!is_file($this->tokenPath)) {
             return [];
         }
         $raw = file_get_contents($this->tokenPath);
-        if (!is_string($raw) || trim($raw) === '') {
+        if ($raw === false) {
+            throw new SiteHostInstallException('Could not read ' . $this->tokenPath);
+        }
+        if (trim($raw) === '') {
             return [];
         }
-        $tokens = [];
+        $allowedSlugs = array_fill_keys($jobSlugs, true);
+        $candidates = [];
+        $slugLineNumbers = [];
+        $hadDrops = false;
+        $lineNumber = 0;
         foreach (self::splitLines($raw) as $line) {
+            $lineNumber++;
             if (trim($line) === '') {
                 continue;
             }
-            $line = trim($line);
-            $eq = strpos($line, '=');
+            $trimmed = trim($line);
+            $eq = strpos($trimmed, '=');
             if ($eq === false || $eq === 0) {
-                throw new SiteHostInstallException('The monitor token file has a line that is not slug=token');
+                $this->emitDrop($lineNumber, null, 'malformed line');
+                $hadDrops = true;
+                continue;
             }
-            $slug = substr($line, 0, $eq);
-            $token = substr($line, $eq + 1);
-            if (preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,80}$/', $slug) !== 1 || !\Talaria\Credential::isMonitorToken($token)) {
-                throw new SiteHostInstallException('The monitor token file has a line that is not slug=token');
+            $slug = substr($trimmed, 0, $eq);
+            $token = substr($trimmed, $eq + 1);
+            $slugValid = preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,80}$/', $slug) === 1;
+            if (!$slugValid) {
+                $this->emitDrop($lineNumber, null, 'invalid slug');
+                $hadDrops = true;
+                continue;
             }
-            $tokens[$slug] = $token;
+            if (!\Talaria\Credential::isMonitorToken($token)) {
+                $this->emitDrop($lineNumber, $slug, 'invalid token');
+                $hadDrops = true;
+                continue;
+            }
+            $candidates[] = [
+                'line' => $lineNumber,
+                'slug' => $slug,
+                'token' => $token,
+            ];
+            $slugLineNumbers[$slug][] = $lineNumber;
+        }
+        $duplicateSlugs = [];
+        foreach ($slugLineNumbers as $slug => $lines) {
+            if (count($lines) > 1) {
+                $duplicateSlugs[$slug] = true;
+            }
+        }
+        $tokens = [];
+        foreach ($candidates as $candidate) {
+            $slug = $candidate['slug'];
+            if (isset($duplicateSlugs[$slug])) {
+                $this->emitDrop($candidate['line'], $slug, 'duplicate slug');
+                $hadDrops = true;
+                continue;
+            }
+            if (!isset($allowedSlugs[$slug])) {
+                $this->emitDrop($candidate['line'], $slug, 'stale slug');
+                $hadDrops = true;
+                continue;
+            }
+            $tokens[$slug] = $candidate['token'];
+        }
+
+        if ($hadDrops) {
+            $this->writeTokens($tokens);
         }
 
         return $tokens;
+    }
+
+    private function emitDrop(int $lineNumber, ?string $slug, string $reason): void
+    {
+        $suffix = $slug !== null ? ' (slug ' . $slug . ')' : '';
+        $this->emitLine(
+            'talaria: dropped monitor token line ' . $lineNumber . $suffix . ': ' . $reason . '; re-registering',
+        );
+    }
+
+    private function emitLine(string $line): void
+    {
+        if ($this->emit !== null) {
+            ($this->emit)($line);
+        }
+    }
+
+    private function sleepSeconds(int $seconds): void
+    {
+        if ($this->sleep !== null) {
+            ($this->sleep)($seconds);
+
+            return;
+        }
+        sleep($seconds);
+    }
+
+    /**
+     * @param array{code: int, body: string, headers: array<string, string>} $result
+     */
+    private static function retryAfterSeconds(array $result): int
+    {
+        $header = $result['headers']['retry-after'] ?? '';
+        if ($header !== '' && preg_match('/^\d+$/', $header) === 1) {
+            return max(1, min(120, (int) $header));
+        }
+        try {
+            $data = json_decode($result['body'], true, 32, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return 61;
+        }
+        if (!is_array($data)) {
+            return 61;
+        }
+        foreach (['retryAfter', 'retry-after', 'retry_after'] as $key) {
+            $value = $data[$key] ?? null;
+            if (is_int($value) || (is_string($value) && preg_match('/^\d+$/', $value) === 1)) {
+                return max(1, min(120, (int) $value));
+            }
+        }
+
+        return 61;
     }
 
     /**
