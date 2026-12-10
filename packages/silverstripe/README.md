@@ -15,6 +15,16 @@ PHP 8.1+ and Silverstripe 4.13, 5, or 6.
 composer require talaria/silverstripe:^3.0
 ```
 
+### Dev channel
+
+To track `main` before GA, require both packages from your root `composer.json` (Composer ignores stability flags declared inside dependencies):
+
+```bash
+composer require talaria/silverstripe:dev-main talaria/talaria:dev-main
+```
+
+`dev-main` moves on every push — pin `dev-main#<sha>` for reproducible builds. Stable 3.x tags (`^3.0`) remain available.
+
 Set a secret key, then flush. Leave `TALARIA_URL` empty to use `https://ingest-<cell>.newtalaria.com` from that key:
 
 ```bash

@@ -18,6 +18,8 @@ PHP 8.1+.
 composer require talaria/talaria:^3.0
 ```
 
+**Dev channel:** `composer require talaria/talaria:dev-main` (`dev-main` moves on every push — pin `dev-main#<sha>` for reproducible builds; stable `^3.0` tags remain available).
+
 ## Initialize
 
 ```php
