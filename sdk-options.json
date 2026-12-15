@@ -1,0 +1,225 @@
+{
+    "schemaVersion": 1,
+    "repo": "newtalaria/talaria-php-sdk",
+    "generatedBy": "scripts/sdk-options.php",
+    "packages": {
+        "talaria/talaria": {
+            "version": "dev-main",
+            "role": "server",
+            "options": [
+                {
+                    "name": "apiKey",
+                    "type": "string",
+                    "required": true,
+                    "default": null,
+                    "env": "TALARIA_API_KEY",
+                    "description": "Secret key (tal_sk_). The key decides the environment and the ingest host. Missing or invalid: Talaria is disabled with one warning."
+                },
+                {
+                    "name": "url",
+                    "type": "string",
+                    "required": false,
+                    "default": "from the key",
+                    "env": "TALARIA_URL",
+                    "description": "Ingest origin. Set it for the local stack or a self-hosted cell."
+                },
+                {
+                    "name": "release",
+                    "type": "string",
+                    "required": false,
+                    "default": "CI commit, then none",
+                    "env": "TALARIA_RELEASE",
+                    "description": "Release name, <service>@<sha7> by default from CI variables."
+                },
+                {
+                    "name": "commitSha",
+                    "type": "string",
+                    "required": false,
+                    "default": "from CI",
+                    "env": "TALARIA_COMMIT_SHA",
+                    "description": "Commit for the release when release is not set."
+                },
+                {
+                    "name": "serviceName",
+                    "type": "string",
+                    "required": false,
+                    "default": "php",
+                    "env": "TALARIA_SERVICE_NAME (then OTEL_SERVICE_NAME)",
+                    "description": "service.name on spans."
+                },
+                {
+                    "name": "minLevel",
+                    "type": "string|SeverityLevel",
+                    "required": false,
+                    "default": "debug",
+                    "env": null,
+                    "description": "Lowest severity the SDK sends."
+                },
+                {
+                    "name": "loggers",
+                    "type": "array<string, array{minLevel?, tags?}>",
+                    "required": false,
+                    "default": "[]",
+                    "env": null,
+                    "description": "Named logger presets for Talaria::logger(name)."
+                },
+                {
+                    "name": "tags",
+                    "type": "array<string, string>",
+                    "required": false,
+                    "default": "[]",
+                    "env": null,
+                    "description": "Tags on every event."
+                },
+                {
+                    "name": "beforeSend",
+                    "type": "callable|null",
+                    "required": false,
+                    "default": null,
+                    "env": null,
+                    "description": "Change or drop (return null) an event before it is sent. Runs after the default scrubber."
+                },
+                {
+                    "name": "ignoreErrors",
+                    "type": "list<string>",
+                    "required": false,
+                    "default": "[]",
+                    "env": null,
+                    "description": "Drop events whose message matches."
+                },
+                {
+                    "name": "ignoreUrls",
+                    "type": "list<string>",
+                    "required": false,
+                    "default": "[]",
+                    "env": null,
+                    "description": "Drop events from matching request URLs."
+                },
+                {
+                    "name": "maxBatchSize",
+                    "type": "int",
+                    "required": false,
+                    "default": "50",
+                    "env": null,
+                    "description": "Events per /v1/events request."
+                },
+                {
+                    "name": "flushIntervalMs",
+                    "type": "int",
+                    "required": false,
+                    "default": "2000",
+                    "env": null,
+                    "description": "Longest an event waits before a partial batch is sent; 0 sends at shutdown or flush()."
+                },
+                {
+                    "name": "httpTimeoutSeconds",
+                    "type": "float",
+                    "required": false,
+                    "default": "3.0",
+                    "env": null,
+                    "description": "Timeout for one ingest request (at least 0.5)."
+                },
+                {
+                    "name": "defaultIntegrations",
+                    "type": "bool",
+                    "required": false,
+                    "default": "true",
+                    "env": null,
+                    "description": "Install the error and shutdown handlers."
+                },
+                {
+                    "name": "userId",
+                    "type": "string|null",
+                    "required": false,
+                    "default": null,
+                    "env": null,
+                    "description": "User id on every event."
+                },
+                {
+                    "name": "anonymousId",
+                    "type": "string|null",
+                    "required": false,
+                    "default": null,
+                    "env": null,
+                    "description": "Visitor id for analytics."
+                },
+                {
+                    "name": "sessionId",
+                    "type": "string|null",
+                    "required": false,
+                    "default": null,
+                    "env": null,
+                    "description": "Session id on every event."
+                }
+            ],
+            "policyControlled": [
+                "sampleRate",
+                "enableTracing",
+                "tracesSampleRate",
+                "enableAnalytics"
+            ]
+        },
+        "talaria/laravel": {
+            "version": "dev-main",
+            "role": "server",
+            "optionsFrom": "talaria/talaria",
+            "config": [
+                {
+                    "key": "url",
+                    "env": "TALARIA_URL",
+                    "expression": "env('TALARIA_URL')"
+                },
+                {
+                    "key": "api_key",
+                    "env": "TALARIA_API_KEY",
+                    "expression": "env('TALARIA_API_KEY')"
+                },
+                {
+                    "key": "release",
+                    "env": "TALARIA_RELEASE",
+                    "expression": "env('TALARIA_RELEASE')"
+                },
+                {
+                    "key": "commit_sha",
+                    "env": "TALARIA_COMMIT_SHA",
+                    "expression": "env('TALARIA_COMMIT_SHA')"
+                },
+                {
+                    "key": "service",
+                    "env": "TALARIA_SERVICE_NAME",
+                    "expression": "env('TALARIA_SERVICE_NAME', env('APP_NAME', 'laravel'))"
+                },
+                {
+                    "key": "min_level",
+                    "env": "TALARIA_MIN_LEVEL",
+                    "expression": "env('TALARIA_MIN_LEVEL', 'warning')"
+                },
+                {
+                    "key": "identify_users",
+                    "env": "TALARIA_IDENTIFY_USERS",
+                    "expression": "filter_var(env('TALARIA_IDENTIFY_USERS', true), FILTER_VALIDATE_BOOLEAN)"
+                },
+                {
+                    "key": "browser",
+                    "env": "TALARIA_BROWSER",
+                    "expression": "filter_var(env('TALARIA_BROWSER', true), FILTER_VALIDATE_BOOLEAN)"
+                },
+                {
+                    "key": "browser_sdk_version",
+                    "env": "TALARIA_BROWSER_SDK_VERSION",
+                    "expression": "env('TALARIA_BROWSER_SDK_VERSION', '0.6.0')"
+                },
+                {
+                    "key": "browser_api_key",
+                    "env": "TALARIA_BROWSER_API_KEY",
+                    "expression": "env('TALARIA_BROWSER_API_KEY')"
+                }
+            ]
+        },
+        "talaria/silverstripe": {
+            "version": "dev-main",
+            "role": "server",
+            "optionsFrom": "talaria/talaria"
+        }
+    }
+}

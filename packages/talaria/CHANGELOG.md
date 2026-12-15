@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Added: default key-name scrubber (C30). Values under credential-like keys in tags, extra and breadcrumbs are sent as `[Filtered]`.
+- Added: `serviceName` falls back to `TALARIA_SERVICE_NAME`, then `OTEL_SERVICE_NAME`.
+- Added: `sdk-options.json` at the repo root (`php scripts/sdk-options.php --check`), the source for the docs configuration pages.
 - Added: the `serviceName` option names `service.name` on span resources (before this: `tags.service`, else `php`).
 - Added: every event carries `sdkVersion` (`Talaria\Sdk::VERSION`), stored as `events.sdk_version`.
 - Fixed: phpstan config still excluded the removed `src/Client.php`; nullsafe calls on Guzzle responses removed.

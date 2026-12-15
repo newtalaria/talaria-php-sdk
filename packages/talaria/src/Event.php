@@ -95,10 +95,10 @@ final class Event
             $wire['url'] = $this->url;
         }
         if ($this->tags !== null && $this->tags !== []) {
-            $wire['tags'] = $this->tags;
+            $wire['tags'] = Scrubber::scrub($this->tags);
         }
         if ($this->extraJson !== null && $this->extraJson !== '') {
-            $wire['extraJson'] = $this->extraJson;
+            $wire['extraJson'] = Scrubber::scrubJson($this->extraJson);
         }
         if ($this->timestamp !== null && $this->timestamp !== '') {
             $wire['timestamp'] = $this->timestamp;
@@ -110,7 +110,7 @@ final class Event
             $wire['spanId'] = $this->spanId;
         }
         if ($this->breadcrumbs !== null && $this->breadcrumbs !== []) {
-            $wire['breadcrumbs'] = $this->breadcrumbs;
+            $wire['breadcrumbs'] = Scrubber::scrub($this->breadcrumbs);
         }
         if ($this->userAgent !== null && $this->userAgent !== '') {
             $wire['userAgent'] = $this->userAgent;
