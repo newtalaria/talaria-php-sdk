@@ -251,7 +251,7 @@ final class GuzzleMiddlewareTest extends TestCase
     {
         $request = new Request('POST', 'https://api.openai.com/v1/chat/completions');
         $mock = new MockHandler([
-            new RequestException('SECRET_PROMPT leaked', $request, new Response(500)),
+            new \GuzzleHttp\Exception\ServerException('SECRET_PROMPT leaked', $request, new Response(500)),
         ]);
         $spans = new FakeSpanTransport();
         $events = new FakeTransport();
@@ -274,8 +274,8 @@ final class GuzzleMiddlewareTest extends TestCase
 
         $wire = $this->modelSpan($spans)->toWire();
         self::assertSame('error', $wire['status']);
-        self::assertSame('RequestException', $wire['statusMessage']);
-        self::assertSame('RequestException', $wire['attributes']['error.type']);
+        self::assertSame('ServerException', $wire['statusMessage']);
+        self::assertSame('ServerException', $wire['attributes']['error.type']);
         self::assertStringNotContainsString('SECRET_PROMPT', (string) $wire['statusMessage']);
 
         $event = $events->allEvents()[0];

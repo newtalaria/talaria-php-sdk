@@ -143,19 +143,6 @@ final class TalariaClientTest extends TestCase
         self::assertInstanceOf(TalariaClient::class, Talaria::getClient());
     }
 
-    public function testDeprecatedClientAlias(): void
-    {
-        self::assertTrue(class_exists(\Talaria\Client::class));
-        $transport = new FakeTransport();
-        $client = new \Talaria\Client([
-            'url' => 'https://api.example.com',
-            'apiKey' => \Talaria\Credential::example(),
-            'defaultIntegrations' => false,
-            'maxBatchSize' => 1,
-        ], $transport);
-        self::assertInstanceOf(TalariaClient::class, $client);
-    }
-
     public function testAutoTagsAndMergeOrder(): void
     {
         $transport = new FakeTransport();

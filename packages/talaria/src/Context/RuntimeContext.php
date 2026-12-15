@@ -55,9 +55,6 @@ final class RuntimeContext
         if (isset($_SERVER['REQUEST_METHOD']) && is_string($_SERVER['REQUEST_METHOD'])) {
             $extra['request_method'] = $_SERVER['REQUEST_METHOD'];
         }
-        if (isset($_SERVER['REMOTE_ADDR']) && is_string($_SERVER['REMOTE_ADDR'])) {
-            $extra['ip'] = $_SERVER['REMOTE_ADDR'];
-        }
         if (isset($_SERVER['HTTP_USER_AGENT']) && is_string($_SERVER['HTTP_USER_AGENT'])) {
             $extra['user_agent'] = $_SERVER['HTTP_USER_AGENT'];
         }

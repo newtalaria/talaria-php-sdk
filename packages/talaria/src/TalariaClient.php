@@ -75,7 +75,6 @@ final class TalariaClient
     private SeverityLevel $minLevel;
 
     /** When true, scoped loggers cannot go below {@see $minLevel}. */
-    private bool $enforceDefaultLevel;
 
     /**
      * Named logger presets from init.
@@ -142,7 +141,6 @@ final class TalariaClient
         );
         $this->globalTags = $this->config->tags;
         $this->minLevel = $this->config->minLevel;
-        $this->enforceDefaultLevel = $this->config->enforceDefaultLevel;
         $this->loggers = $this->config->loggers;
         $this->beforeSend = $this->config->beforeSend;
         $this->breadcrumbs = new BreadcrumbBuffer();
@@ -356,16 +354,6 @@ final class TalariaClient
         $this->minLevel = SeverityLevel::tryFromMixed($level) ?? $this->minLevel;
     }
 
-    public function isEnforceDefaultLevel(): bool
-    {
-        return $this->enforceDefaultLevel;
-    }
-
-    public function setEnforceDefaultLevel(bool $enforce): void
-    {
-        $this->enforceDefaultLevel = $enforce;
-    }
-
     public function isLevelEnabled(string|SeverityLevel $level): bool
     {
         $severity = SeverityLevel::tryFromMixed($level) ?? SeverityLevel::Info;
@@ -479,8 +467,7 @@ final class TalariaClient
     }
 
     /**
-     * Logger-originated exception capture. Applies client {@see $minLevel} only when
-     * {@see $enforceDefaultLevel} is true (scoped logger already gated on effective level).
+     * Logger-originated exception capture. The scoped logger already applied its own level.
      *
      * @param array{
      *   tags?: array<string, mixed>,
@@ -498,7 +485,7 @@ final class TalariaClient
         $this->captureExceptionInternal(
             $exception,
             $context,
-            respectMinLevel: $this->enforceDefaultLevel,
+            respectMinLevel: false,
         );
     }
 
@@ -520,8 +507,7 @@ final class TalariaClient
     }
 
     /**
-     * Logger-originated message capture. Applies client {@see $minLevel} only when
-     * {@see $enforceDefaultLevel} is true (scoped logger already gated on effective level).
+     * Logger-originated message capture. The scoped logger already applied its own level.
      *
      * @param array{
      *   tags?: array<string, mixed>,
@@ -542,7 +528,7 @@ final class TalariaClient
             $message,
             $level,
             $context,
-            respectMinLevel: $this->enforceDefaultLevel,
+            respectMinLevel: false,
         );
     }
 

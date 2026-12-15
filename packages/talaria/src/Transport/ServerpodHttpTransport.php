@@ -53,7 +53,7 @@ final class ServerpodHttpTransport implements TransportInterface, \Talaria\Flags
         } catch (GuzzleException $e) {
             $status = null;
             $body = '';
-            if ($e instanceof \GuzzleHttp\Exception\RequestException && $e->hasResponse()) {
+            if ($e instanceof \GuzzleHttp\Exception\BadResponseException) {
                 $response = $e->getResponse();
                 $status = $response?->getStatusCode();
                 $body = (string) ($response?->getBody() ?? '');
