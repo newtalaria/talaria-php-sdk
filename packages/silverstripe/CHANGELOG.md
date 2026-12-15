@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Fixed: the static facade (`Talaria::captureException()` and friends) was never bound, so the docs check logged "Talaria::init() was not called" and sent nothing. The Injector factory now binds its client to the facade.
 - Added (K-1): the `service` config is also passed as `serviceName` to the PHP and browser clients.
 ## [3.1.1] - 2026-12-10
 

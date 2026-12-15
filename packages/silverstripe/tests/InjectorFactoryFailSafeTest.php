@@ -102,4 +102,10 @@ final class InjectorFactoryFailSafeTest extends TestCase
             unset($_ENV[$name], $_SERVER[$name]);
         }
     }
+
+    public function testFactoryBindsTheStaticFacade(): void
+    {
+        $client = (new InjectorFactory())->create(TalariaClient::class);
+        self::assertSame($client, \Talaria\Talaria::getClient());
+    }
 }
