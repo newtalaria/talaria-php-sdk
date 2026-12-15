@@ -20,8 +20,6 @@ use Talaria\Integration\UncaughtExceptionDump;
  * Level inheritance (Logback / MEL style):
  * - Unset scope → client {@see TalariaClient::getMinLevel()} (default/root)
  * - Explicit scope `minLevel` replaces the default (may be lower or higher)
- * - When client `enforceDefaultLevel` is true, effective level is
- *   max(client.minLevel, assigned) — legacy hard floor
  */
 final class Logger extends AbstractLogger
 {
@@ -227,13 +225,7 @@ final class Logger extends AbstractLogger
 
     private function effectiveMinLevel(): SeverityLevel
     {
-        $assigned = $this->scopeMinLevel ?? $this->client->getMinLevel();
-
-        if ($this->client->isEnforceDefaultLevel()) {
-            return SeverityLevel::max($this->client->getMinLevel(), $assigned);
-        }
-
-        return $assigned;
+        return $this->scopeMinLevel ?? $this->client->getMinLevel();
     }
 
     /**

@@ -12,9 +12,7 @@ use Talaria\Laravel\Http\Middleware\TracingMiddleware;
 use Talaria\Laravel\Integration\AuthIntegration;
 use Talaria\Laravel\Integration\ConsoleIntegration;
 use Talaria\Laravel\Integration\ExceptionIntegration;
-use Talaria\Laravel\Integration\HorizonIntegration;
 use Talaria\Laravel\Integration\HttpClientIntegration;
-use Talaria\Laravel\Integration\LivewireIntegration;
 use Talaria\Laravel\Integration\OctaneIntegration;
 use Talaria\Laravel\Integration\QueryIntegration;
 use Talaria\Laravel\Integration\QueueIntegration;
@@ -144,8 +142,6 @@ final class TalariaServiceProvider extends ServiceProvider
         $this->app->make(ConsoleIntegration::class)->register();
         $this->app->make(AuthIntegration::class)->register();
         $this->app->make(OctaneIntegration::class)->register();
-        $this->app->make(HorizonIntegration::class)->register();
-        $this->app->make(LivewireIntegration::class)->register();
 
         $this->app->afterResolving(ExceptionHandler::class, function (ExceptionHandler $handler): void {
             if (method_exists($handler, 'reportable')) {

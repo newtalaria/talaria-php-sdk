@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- Removed: Horizon and Livewire integrations. Queue and request tracing cover them.
+- Added: Laravel 13 (`illuminate/support ^13`, testbench 11), tested with Guzzle 8.
+
 ## Unreleased
 
 ## 3.1.1 - 2026-12-10

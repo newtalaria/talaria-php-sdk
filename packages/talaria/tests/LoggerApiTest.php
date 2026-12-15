@@ -141,7 +141,6 @@ final class LoggerApiTest extends TestCase
         $transport = new FakeTransport();
         $client = $this->makeClient($transport, [
             'minLevel' => 'warning',
-            'enforceDefaultLevel' => false,
         ]);
 
         $verbose = $client->logger(['minLevel' => 'info', 'tags' => ['area' => 'businessDirectory']]);
@@ -155,25 +154,6 @@ final class LoggerApiTest extends TestCase
         $messages = array_map(static fn ($e) => $e->message, $transport->allEvents());
         self::assertSame(['bd-info'], $messages);
         self::assertSame('businessDirectory', $transport->allEvents()[0]->tags['area'] ?? null);
-    }
-
-    public function testEnforceDefaultLevelRestoresHardFloor(): void
-    {
-        $transport = new FakeTransport();
-        $client = $this->makeClient($transport, [
-            'minLevel' => 'warning',
-            'enforceDefaultLevel' => true,
-        ]);
-
-        $verbose = $client->logger(['minLevel' => 'info']);
-        self::assertSame(SeverityLevel::Warning, $verbose->getMinLevel());
-        self::assertFalse($verbose->isLevelEnabled('info'));
-
-        $verbose->info('dropped');
-        $verbose->warning('kept');
-        $client->flush();
-
-        self::assertSame(['kept'], array_map(static fn ($e) => $e->message, $transport->allEvents()));
     }
 
     public function testNamedLoggerPresets(): void

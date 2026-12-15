@@ -35,14 +35,9 @@ final class Config
     public readonly float $httpTimeoutSeconds;
     /**
      * Default / root minimum severity for unset scopes and direct client captures.
-     * When {@see $enforceDefaultLevel} is false, scoped loggers may override below this.
+     * Scoped loggers may set their own level, lower or higher.
      */
     public readonly SeverityLevel $minLevel;
-    /**
-     * When true, scoped loggers cannot log below {@see $minLevel} (legacy hard floor).
-     * Default false — Logback/MEL-style overrides allowed.
-     */
-    public readonly bool $enforceDefaultLevel;
     /**
      * Named logger presets: name → { minLevel?, tags? }.
      *
@@ -91,7 +86,6 @@ final class Config
      *   tags?: array<string, string>,
      *   httpTimeoutSeconds?: float|int,
      *   minLevel?: string|SeverityLevel,
-     *   enforceDefaultLevel?: bool,
      *   loggers?: array<string, array{minLevel?: string|SeverityLevel, tags?: array<string, string>}>,
      *   beforeSend?: callable|null,
      *   ignoreErrors?: list<string>,
@@ -155,7 +149,6 @@ final class Config
             $minLevelRaw instanceof SeverityLevel ? $minLevelRaw : (string) $minLevelRaw,
         ) ?? SeverityLevel::Debug;
 
-        $this->enforceDefaultLevel = (bool) ($options['enforceDefaultLevel'] ?? false);
         $this->loggers = self::normalizeLoggers($options['loggers'] ?? []);
 
         $this->beforeSend = $beforeSend;

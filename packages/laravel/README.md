@@ -3,13 +3,13 @@
 [![Latest Version](https://img.shields.io/packagist/v/talaria/laravel.svg)](https://packagist.org/packages/talaria/laravel)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Laravel 10 / 11 / 12 adapter for [Talaria](https://www.newtalaria.com).
+Laravel 10 / 11 / 12 / 13 adapter for [Talaria](https://www.newtalaria.com).
 
 **Docs:** [Laravel guide](https://www.newtalaria.com/docs/sdk/laravel) · [Project configuration](https://www.newtalaria.com/docs/configuration)
 
 ## Install
 
-PHP 8.1+ and Laravel 10, 11, or 12.
+PHP 8.1+ and Laravel 10, 11, 12, or 13.
 
 ```bash
 composer require talaria/laravel:^3.0

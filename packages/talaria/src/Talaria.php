@@ -57,16 +57,6 @@ final class Talaria
         return self::requireClient()->logger($options);
     }
 
-    public static function isEnforceDefaultLevel(): bool
-    {
-        return self::requireClient()->isEnforceDefaultLevel();
-    }
-
-    public static function setEnforceDefaultLevel(bool $enforce): void
-    {
-        self::requireClient()->setEnforceDefaultLevel($enforce);
-    }
-
     /**
      * @param array<string, string> $tags
      */

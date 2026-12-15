@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- Removed (greenfield cleanup): the deprecated `Talaria\Client` alias (use `TalariaClient`), `enforceDefaultLevel` and its getter and setter, and automatic `ip` (REMOTE_ADDR) collection in the runtime context.
+- Changed: `guzzlehttp/guzzle` now allows `^7.0 || ^8.0`; error responses are read through `BadResponseException` (Guzzle 8 removed `hasResponse()`).
+
 ## Unreleased
 
 ## 3.1.1 - 2026-12-10
