@@ -421,7 +421,7 @@ final class Tracer
             'telemetry.sdk.name' => 'talaria-php',
         ];
 
-        $service = $this->config->tags['service'] ?? null;
+        $service = $this->config->serviceName ?? ($this->config->tags['service'] ?? null);
         if (is_string($service) && $service !== '') {
             $resource['service.name'] = $service;
         } else {

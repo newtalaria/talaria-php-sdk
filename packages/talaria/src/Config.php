@@ -21,6 +21,8 @@ final class Config
     /** Empty when disabled. */
     public readonly string $apiKey;
     public readonly ?string $release;
+    /** Service name on span resources (service.name). Falls back to tags.service, then 'php'. */
+    public readonly ?string $serviceName;
     public readonly ?string $commitSha;
     public readonly ?string $releaseRefKind;
     public float $sampleRate;
@@ -75,6 +77,7 @@ final class Config
      *   url?: string,
      *   apiKey?: string|null,
      *   release?: string|null,
+     *   serviceName?: string|null,
      *   commitSha?: string|null,
      *   sampleRate?: float|int,
      *   maxBatchSize?: int,
@@ -122,6 +125,9 @@ final class Config
             ReleaseIdentity::environment(),
         );
         $this->release = $identity['release'];
+        $this->serviceName = isset($options['serviceName']) && is_string($options['serviceName']) && trim($options['serviceName']) !== ''
+            ? trim($options['serviceName'])
+            : null;
         $this->commitSha = $identity['commitSha'];
         $this->releaseRefKind = $identity['releaseRefKind'];
         $this->sampleRate = max(0.0, min(1.0, (float) ($options['sampleRate'] ?? 1.0)));

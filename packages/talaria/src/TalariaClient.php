@@ -1342,6 +1342,7 @@ final class TalariaClient
                 ? $_SERVER['HTTP_USER_AGENT']
                 : null,
             anonymousId: $anonymousId,
+            sdkVersion: Sdk::VERSION,
         );
 
         $this->queue->enqueue($event);
