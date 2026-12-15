@@ -57,13 +57,13 @@ final class W2ContractTest extends TestCase
         self::assertSame('checkout-api', $wire['resource']['service.name'] ?? null);
     }
 
-    public function testServiceNameFallsBackToTagsThenPhp(): void
+    public function testServiceTagIsPlainAndNameDefaultsToPhp(): void
     {
         $spans = new FakeSpanTransport();
         $client = $this->client(new FakeTransport(), $spans, ['tags' => ['service' => 'worker']]);
         $client->startTransaction('job', SpanKind::Internal)->end();
         $client->flush();
-        self::assertSame('worker', $spans->allSpans()[0]->toWire()['resource']['service.name'] ?? null);
+        self::assertSame('php', $spans->allSpans()[0]->toWire()['resource']['service.name'] ?? null);
 
         $spans = new FakeSpanTransport();
         $client = $this->client(new FakeTransport(), $spans);

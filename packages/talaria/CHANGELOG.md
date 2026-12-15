@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Added (K-1): every event and analytics event carries top-level `serviceName` (option, `TALARIA_SERVICE_NAME`, `OTEL_SERVICE_NAME`, then `php`) and `serviceVersion` (new option, `TALARIA_SERVICE_VERSION`, then the release), cleaned by `ServiceField::normalize` (trim, invalid characters to `-`, max 128); spans use the same values. `tags.service` is a plain tag and no longer names the service.
 - Added: `scrubFields` option, extra key names for the default scrubber (`Scrubber::setExtraFields`).
 - Added: default key-name scrubber (C30). Values under credential-like keys in tags, extra and breadcrumbs are sent as `[Filtered]`.
 - Added: `serviceName` falls back to `TALARIA_SERVICE_NAME`, then `OTEL_SERVICE_NAME`.

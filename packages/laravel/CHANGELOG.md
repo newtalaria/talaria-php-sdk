@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Changed (K-1): the `service` config (`TALARIA_SERVICE_NAME`, then `APP_NAME`) is sent as top-level `serviceName` on events and analytics; version comes from `serviceVersion` or the release.
 - Added: `Talaria::flags()` on the facade (C20).
 - Added: `scrub_fields` config (`TALARIA_SCRUB_FIELDS`, comma separated).
 - Changed: `service` (`TALARIA_SERVICE_NAME`, was `TALARIA_SERVICE`) is passed as `serviceName`.

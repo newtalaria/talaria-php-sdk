@@ -76,6 +76,10 @@ class Config
             $options['commitSha'] = $commitSha;
         }
 
+        if ($service !== '') {
+            $options['serviceName'] = $service;
+        }
+
         $tags = [];
         if ($service !== '') {
             $tags['service'] = $service;
@@ -162,6 +166,9 @@ class Config
         }
         if (!empty($options['commitSha']) && is_string($options['commitSha'])) {
             $browser['commitSha'] = $options['commitSha'];
+        }
+        if (!empty($options['serviceName']) && is_string($options['serviceName'])) {
+            $browser['serviceName'] = $options['serviceName'];
         }
 
         $userId = self::currentMemberUserId();

@@ -1325,6 +1325,8 @@ final class TalariaClient
             title: $title,
             stackTrace: $stackTrace,
             release: $this->config->release,
+            serviceName: $this->config->serviceName,
+            serviceVersion: $this->config->serviceVersion,
             commitSha: $this->config->commitSha,
             releaseRefKind: $this->config->releaseRefKind,
             userId: $userId,

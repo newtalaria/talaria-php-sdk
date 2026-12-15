@@ -421,15 +421,9 @@ final class Tracer
             'telemetry.sdk.name' => 'talaria-php',
         ];
 
-        $service = $this->config->serviceName ?? ($this->config->tags['service'] ?? null);
-        if (is_string($service) && $service !== '') {
-            $resource['service.name'] = $service;
-        } else {
-            $resource['service.name'] = 'php';
-        }
-
-        if ($this->config->release !== null && $this->config->release !== '') {
-            $resource['service.version'] = $this->config->release;
+        $resource['service.name'] = $this->config->serviceName;
+        if ($this->config->serviceVersion !== null) {
+            $resource['service.version'] = $this->config->serviceVersion;
         }
 
         return $resource;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Talaria\Analytics;
 
+use Talaria\ServiceField;
+
 /**
  * In-memory analytics event ready to serialize as IngestAnalyticsEventInput.
  */
@@ -48,6 +50,8 @@ final class AnalyticsEvent
         public readonly ?string $botKind = null,
         public readonly ?bool $webdriver = null,
         public readonly ?string $userAgent = null,
+        public readonly ?string $serviceName = null,
+        public readonly ?string $serviceVersion = null,
     ) {
     }
 
@@ -87,6 +91,14 @@ final class AnalyticsEvent
         }
         if ($this->release !== null && $this->release !== '') {
             $wire['release'] = $this->release;
+        }
+        $serviceName = ServiceField::normalize($this->serviceName);
+        if ($serviceName !== null) {
+            $wire['serviceName'] = $serviceName;
+        }
+        $serviceVersion = ServiceField::normalize($this->serviceVersion);
+        if ($serviceVersion !== null) {
+            $wire['serviceVersion'] = $serviceVersion;
         }
         if ($this->url !== null && $this->url !== '') {
             $wire['url'] = $this->url;

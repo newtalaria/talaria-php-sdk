@@ -38,6 +38,8 @@ final class Event
         public readonly ?string $anonymousId = null,
         public readonly ?string $releaseRefKind = null,
         public readonly ?string $sdkVersion = null,
+        public readonly ?string $serviceName = null,
+        public readonly ?string $serviceVersion = null,
     ) {
         if (trim($message) === '') {
             throw new \InvalidArgumentException('Event message must not be empty.');
@@ -72,6 +74,14 @@ final class Event
         }
         if ($this->release !== null && $this->release !== '') {
             $wire['release'] = $this->release;
+        }
+        $serviceName = ServiceField::normalize($this->serviceName);
+        if ($serviceName !== null) {
+            $wire['serviceName'] = $serviceName;
+        }
+        $serviceVersion = ServiceField::normalize($this->serviceVersion);
+        if ($serviceVersion !== null) {
+            $wire['serviceVersion'] = $serviceVersion;
         }
         if ($this->commitSha !== null && $this->commitSha !== '') {
             $wire['commitSha'] = $this->commitSha;
