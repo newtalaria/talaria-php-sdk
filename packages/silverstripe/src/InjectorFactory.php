@@ -6,6 +6,7 @@ namespace Talaria\SilverStripe;
 
 use SilverStripe\Core\Injector\Factory;
 use Talaria\Config as SdkConfig;
+use Talaria\Talaria;
 use Talaria\TalariaClient;
 
 /**
@@ -43,6 +44,10 @@ final class InjectorFactory implements Factory
                 '[Talaria] Silverstripe client setup failed: ' . $e->getMessage() . ' Talaria is disabled.',
             ));
         }
+
+        // The static facade (Talaria::captureException() etc.) uses the same
+        // client as the Injector, the logger handler and the middleware.
+        Talaria::setClient(self::$client);
 
         return self::$client;
     }
