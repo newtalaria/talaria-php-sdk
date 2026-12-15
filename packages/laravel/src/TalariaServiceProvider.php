@@ -61,9 +61,7 @@ final class TalariaServiceProvider extends ServiceProvider
             'runtime' => 'laravel',
         ];
         $service = is_string($config['service'] ?? null) ? $config['service'] : '';
-        if ($service !== '') {
-            $tags['service'] = $service;
-        }
+
         if ($this->app->version()) {
             $tags['runtime_version'] = $this->app->version();
         }
@@ -76,11 +74,7 @@ final class TalariaServiceProvider extends ServiceProvider
                 ? $config['commit_sha']
                 : null,
             'minLevel' => is_string($config['min_level'] ?? null) ? $config['min_level'] : 'warning',
-            'sampleRate' => isset($config['sample_rate']) ? (float) $config['sample_rate'] : 1.0,
-            'enableTracing' => (bool) ($config['enable_tracing'] ?? false),
-            'tracesSampleRate' => isset($config['traces_sample_rate'])
-                ? (float) $config['traces_sample_rate']
-                : 0.1,
+            'serviceName' => $service !== '' ? $service : null,
             'defaultIntegrations' => false,
             'tags' => Config::normalizeTags($tags),
         ];

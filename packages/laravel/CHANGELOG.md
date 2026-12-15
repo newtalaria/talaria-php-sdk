@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Changed: `service` (`TALARIA_SERVICE_NAME`, was `TALARIA_SERVICE`) is passed as `serviceName`.
+- Removed: `sample_rate`, `enable_tracing` and `traces_sample_rate` (`TALARIA_SAMPLE_RATE`, `TALARIA_ENABLE_TRACING`, `TALARIA_TRACES_SAMPLE_RATE`). Sampling and tracing come from the project policy; the core SDK already ignored them.
 - Removed: Horizon and Livewire integrations. Queue and request tracing cover them.
 - Added: Laravel 13 (`illuminate/support ^13`, testbench 11), tested with Guzzle 8.
 

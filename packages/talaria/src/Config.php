@@ -125,12 +125,12 @@ final class Config
             ReleaseIdentity::environment(),
         );
         $this->release = $identity['release'];
-        $this->serviceName = isset($options['serviceName']) && is_string($options['serviceName']) && trim($options['serviceName']) !== ''
+        $serviceName = isset($options['serviceName']) && is_string($options['serviceName']) && trim($options['serviceName']) !== ''
             ? trim($options['serviceName'])
-            : null;
+            : (self::getEnv('TALARIA_SERVICE_NAME') ?? self::getEnv('OTEL_SERVICE_NAME'));
+        $this->serviceName = $serviceName !== null && trim($serviceName) !== '' ? trim($serviceName) : null;
         $this->commitSha = $identity['commitSha'];
         $this->releaseRefKind = $identity['releaseRefKind'];
-        $this->sampleRate = max(0.0, min(1.0, (float) ($options['sampleRate'] ?? 1.0)));
         $this->maxBatchSize = max(1, (int) ($options['maxBatchSize'] ?? 50));
         $this->flushIntervalMs = max(0, (int) ($options['flushIntervalMs'] ?? 2000));
         $this->defaultIntegrations = (bool) ($options['defaultIntegrations'] ?? true);

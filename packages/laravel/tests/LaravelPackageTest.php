@@ -23,7 +23,7 @@ final class LaravelPackageTest extends TestCase
         $client = $this->app->make(TalariaClient::class);
         self::assertSame($client, Talaria::getClient());
         self::assertTrue($client->getConfig()->enableTracing);
-        self::assertSame('demo', $client->getConfig()->tags['service'] ?? null);
+        self::assertSame('demo', $client->getConfig()->serviceName);
         self::assertSame($client->analytics, LaravelTalaria::analytics());
     }
 
