@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Added: `scrubFields` option, extra key names for the default scrubber (`Scrubber::setExtraFields`).
 - Added: default key-name scrubber (C30). Values under credential-like keys in tags, extra and breadcrumbs are sent as `[Filtered]`.
 - Added: `serviceName` falls back to `TALARIA_SERVICE_NAME`, then `OTEL_SERVICE_NAME`.
 - Added: `sdk-options.json` at the repo root (`php scripts/sdk-options.php --check`), the source for the docs configuration pages.

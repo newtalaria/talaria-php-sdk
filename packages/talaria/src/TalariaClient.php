@@ -116,6 +116,7 @@ final class TalariaClient
         ?AnalyticsQueue $analyticsQueue = null,
     ) {
         $this->config = self::buildConfig($options);
+        Scrubber::setExtraFields($this->config->scrubFields);
         $this->blockGate = new IngestBlockGate();
         $enabled = $this->config->enabled;
         if (!$enabled) {

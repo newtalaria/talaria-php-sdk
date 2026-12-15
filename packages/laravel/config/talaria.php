@@ -10,6 +10,8 @@ return [
     'commit_sha' => env('TALARIA_COMMIT_SHA'),
     'service' => env('TALARIA_SERVICE_NAME', env('APP_NAME', 'laravel')),
     'min_level' => env('TALARIA_MIN_LEVEL', 'warning'),
+    // Extra key names for the default scrubber, comma separated.
+    'scrub_fields' => array_values(array_filter(array_map('trim', explode(',', (string) env('TALARIA_SCRUB_FIELDS', ''))))),
     'identify_users' => filter_var(env('TALARIA_IDENTIFY_USERS', true), FILTER_VALIDATE_BOOLEAN),
 
     // Inject @newtalaria/browser into HTML responses. Replay and heatmaps
