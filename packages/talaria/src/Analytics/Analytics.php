@@ -184,6 +184,8 @@ final class Analytics
             requestId: $this->stringOption($options, 'requestId') ?? $runtime['requestId'],
             platform: $this->stringOption($options, 'platform') ?? 'php',
             release: $this->config->release,
+            serviceName: $this->config->serviceName,
+            serviceVersion: $this->config->serviceVersion,
             url: $url,
             path: $path,
             title: $this->stringOption($options, 'title'),

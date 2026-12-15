@@ -45,7 +45,15 @@
                     "required": false,
                     "default": "php",
                     "env": "TALARIA_SERVICE_NAME (then OTEL_SERVICE_NAME)",
-                    "description": "service.name on spans."
+                    "description": "service.name on events, analytics and spans."
+                },
+                {
+                    "name": "serviceVersion",
+                    "type": "string",
+                    "required": false,
+                    "default": "the release",
+                    "env": "TALARIA_SERVICE_VERSION",
+                    "description": "service.version on events, analytics and spans."
                 },
                 {
                     "name": "minLevel",

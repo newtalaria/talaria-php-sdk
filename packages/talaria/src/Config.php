@@ -21,8 +21,10 @@ final class Config
     /** Empty when disabled. */
     public readonly string $apiKey;
     public readonly ?string $release;
-    /** Service name on span resources (service.name). Falls back to tags.service, then 'php'. */
-    public readonly ?string $serviceName;
+    /** OTel service.name on events, analytics and spans (K-1). TALARIA_SERVICE_NAME, OTEL_SERVICE_NAME, then 'php'. */
+    public readonly string $serviceName;
+    /** OTel service.version on events, analytics and spans. TALARIA_SERVICE_VERSION, then the release. */
+    public readonly ?string $serviceVersion;
     public readonly ?string $commitSha;
     public readonly ?string $releaseRefKind;
     public float $sampleRate;
@@ -85,6 +87,7 @@ final class Config
      *   apiKey?: string|null,
      *   release?: string|null,
      *   serviceName?: string|null,
+     *   serviceVersion?: string|null,
      *   commitSha?: string|null,
      *   sampleRate?: float|int,
      *   maxBatchSize?: int,
@@ -133,10 +136,13 @@ final class Config
             ReleaseIdentity::environment(),
         );
         $this->release = $identity['release'];
-        $serviceName = isset($options['serviceName']) && is_string($options['serviceName']) && trim($options['serviceName']) !== ''
-            ? trim($options['serviceName'])
-            : (self::getEnv('TALARIA_SERVICE_NAME') ?? self::getEnv('OTEL_SERVICE_NAME'));
-        $this->serviceName = $serviceName !== null && trim($serviceName) !== '' ? trim($serviceName) : null;
+        $this->serviceName = ServiceField::normalize($options['serviceName'] ?? null)
+            ?? ServiceField::normalize(self::getEnv('TALARIA_SERVICE_NAME'))
+            ?? ServiceField::normalize(self::getEnv('OTEL_SERVICE_NAME'))
+            ?? 'php';
+        $this->serviceVersion = ServiceField::normalize($options['serviceVersion'] ?? null)
+            ?? ServiceField::normalize(self::getEnv('TALARIA_SERVICE_VERSION'))
+            ?? ServiceField::normalize($this->release);
         $this->commitSha = $identity['commitSha'];
         $this->releaseRefKind = $identity['releaseRefKind'];
         $this->maxBatchSize = max(1, (int) ($options['maxBatchSize'] ?? 50));

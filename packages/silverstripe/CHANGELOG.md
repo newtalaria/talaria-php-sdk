@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Added (K-1): the `service` config is also passed as `serviceName` to the PHP and browser clients.
 ## [3.1.1] - 2026-12-10
 
 ### Fixed
