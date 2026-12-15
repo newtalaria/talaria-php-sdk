@@ -11,6 +11,21 @@ use Talaria\SeverityLevel;
 
 final class ScrubberTest extends TestCase
 {
+    public function testScrubFieldsAddNamesOnTopOfTheDefaults(): void
+    {
+        try {
+            new \Talaria\TalariaClient(['apiKey' => '', 'scrubFields' => ['customerRef', 'ird_number', 7, '']]);
+            self::assertTrue(Scrubber::isSensitiveKey('customer_ref'));
+            self::assertTrue(Scrubber::isSensitiveKey('billing.IRD-Number'));
+            self::assertTrue(Scrubber::isSensitiveKey('password'));
+            self::assertSame(['customerRef' => '[Filtered]', 'plan' => 'pro'], Scrubber::scrub(['customerRef' => 'C1', 'plan' => 'pro']));
+            Scrubber::setExtraFields(['beta']);
+            self::assertFalse(Scrubber::isSensitiveKey('customerRef'));
+        } finally {
+            Scrubber::setExtraFields([]);
+        }
+    }
+
     public function testMatchesCredentialKeyNames(): void
     {
         foreach (['password', 'X-Api-Key', 'api_key', 'Authorization', 'csrf_token', 'set-cookie', 'clientSecret', 'card_number', 'cvv'] as $key) {

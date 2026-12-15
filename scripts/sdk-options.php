@@ -26,6 +26,7 @@ $table = [
     'beforeSend' => ['callable|null', null, null, 'Change or drop (return null) an event before it is sent. Runs after the default scrubber.'],
     'ignoreErrors' => ['list<string>', '[]', null, 'Drop events whose message matches.'],
     'ignoreUrls' => ['list<string>', '[]', null, 'Drop events from matching request URLs.'],
+    'scrubFields' => ['list<string>', '[]', null, 'Extra key names whose values become [Filtered] in tags, extra and breadcrumbs, on top of the built-in list. Case and separators are ignored; a key that ends with a name matches.'],
     'maxBatchSize' => ['int', '50', null, 'Events per /v1/events request.'],
     'flushIntervalMs' => ['int', '2000', null, 'Longest an event waits before a partial batch is sent; 0 sends at shutdown or flush().'],
     'httpTimeoutSeconds' => ['float', '3.0', null, 'Timeout for one ingest request (at least 0.5).'],

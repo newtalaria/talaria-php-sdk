@@ -25,6 +25,8 @@ final class LaravelPackageTest extends TestCase
         self::assertTrue($client->getConfig()->enableTracing);
         self::assertSame('demo', $client->getConfig()->serviceName);
         self::assertSame($client->analytics, LaravelTalaria::analytics());
+        self::assertSame($client->flags, LaravelTalaria::flags());
+        self::assertSame([], $client->getConfig()->scrubFields);
     }
 
     public function testExceptionHandlerReportsToTalaria(): void

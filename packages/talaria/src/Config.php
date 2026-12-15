@@ -53,6 +53,13 @@ final class Config
     /** @var list<string> */
     public readonly array $ignoreUrls;
     /**
+     * Extra key names for the default scrubber (on top of password, token,
+     * secret, authorization, cookie and card fields).
+     *
+     * @var list<string>
+     */
+    public readonly array $scrubFields;
+    /**
      * Tracing is off until this is true or {@see $tracesSampleRate} > 0.
      */
     public bool $enableTracing;
@@ -93,6 +100,7 @@ final class Config
      *   beforeSend?: callable|null,
      *   ignoreErrors?: list<string>,
      *   ignoreUrls?: list<string>,
+     *   scrubFields?: list<string>,
      *   enableTracing?: bool,
      *   tracesSampleRate?: float|int,
      *   enableAnalytics?: bool,
@@ -160,6 +168,8 @@ final class Config
         $this->beforeSend = $beforeSend;
         $this->ignoreErrors = EventFilters::normalizePatterns($options['ignoreErrors'] ?? []);
         $this->ignoreUrls = EventFilters::normalizePatterns($options['ignoreUrls'] ?? []);
+        $scrubFields = is_array($options['scrubFields'] ?? null) ? $options['scrubFields'] : [];
+        $this->scrubFields = array_values(array_filter($scrubFields, static fn ($f): bool => is_string($f) && trim($f) !== ''));
 
         $this->sampleRate = 1.0;
         $this->enableTracing = false;

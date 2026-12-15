@@ -75,6 +75,7 @@ final class TalariaServiceProvider extends ServiceProvider
                 : null,
             'minLevel' => is_string($config['min_level'] ?? null) ? $config['min_level'] : 'warning',
             'serviceName' => $service !== '' ? $service : null,
+            'scrubFields' => is_array($config['scrub_fields'] ?? null) ? array_values(array_filter($config['scrub_fields'], 'is_string')) : [],
             'defaultIntegrations' => false,
             'tags' => Config::normalizeTags($tags),
         ];

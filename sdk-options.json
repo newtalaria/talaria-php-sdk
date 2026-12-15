@@ -96,6 +96,14 @@
                     "description": "Drop events from matching request URLs."
                 },
                 {
+                    "name": "scrubFields",
+                    "type": "list<string>",
+                    "required": false,
+                    "default": "[]",
+                    "env": null,
+                    "description": "Extra key names whose values become [Filtered] in tags, extra and breadcrumbs, on top of the built-in list. Case and separators are ignored; a key that ends with a name matches."
+                },
+                {
                     "name": "maxBatchSize",
                     "type": "int",
                     "required": false,
@@ -193,6 +201,11 @@
                     "key": "min_level",
                     "env": "TALARIA_MIN_LEVEL",
                     "expression": "env('TALARIA_MIN_LEVEL', 'warning')"
+                },
+                {
+                    "key": "scrub_fields",
+                    "env": "TALARIA_SCRUB_FIELDS",
+                    "expression": "array_values(array_filter(array_map('trim', explode(',', (string) env('TALARIA_SCRUB_FIELDS', '')))))"
                 },
                 {
                     "key": "identify_users",

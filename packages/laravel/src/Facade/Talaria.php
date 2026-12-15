@@ -6,6 +6,7 @@ namespace Talaria\Laravel\Facade;
 
 use Illuminate\Support\Facades\Facade;
 use Talaria\Analytics\Analytics;
+use Talaria\Flags\Flags;
 use Talaria\TalariaClient;
 
 /**
@@ -22,6 +23,7 @@ use Talaria\TalariaClient;
  * @method static void setAnonymousId(string|null $anonymousId)
  * @method static void setSessionId(string $sessionId)
  * @method static \Talaria\Analytics\Analytics analytics()
+ * @method static \Talaria\Flags\Flags flags()
  *
  * @see TalariaClient
  */
@@ -38,5 +40,14 @@ final class Talaria extends Facade
         $client = static::getFacadeRoot();
 
         return $client->analytics;
+    }
+
+    /** Feature flags: Talaria::flags()->boolVariation('new-checkout', false). */
+    public static function flags(): Flags
+    {
+        /** @var TalariaClient $client */
+        $client = static::getFacadeRoot();
+
+        return $client->flags;
     }
 }
