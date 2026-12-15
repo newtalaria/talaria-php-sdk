@@ -37,6 +37,7 @@ final class Event
         public readonly ?string $userAgent = null,
         public readonly ?string $anonymousId = null,
         public readonly ?string $releaseRefKind = null,
+        public readonly ?string $sdkVersion = null,
     ) {
         if (trim($message) === '') {
             throw new \InvalidArgumentException('Event message must not be empty.');
@@ -65,6 +66,9 @@ final class Event
         }
         if ($this->platform !== null && $this->platform !== '') {
             $wire['platform'] = $this->platform;
+        }
+        if ($this->sdkVersion !== null && $this->sdkVersion !== '') {
+            $wire['sdkVersion'] = $this->sdkVersion;
         }
         if ($this->release !== null && $this->release !== '') {
             $wire['release'] = $this->release;

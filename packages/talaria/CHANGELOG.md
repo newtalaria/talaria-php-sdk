@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Added: the `serviceName` option names `service.name` on span resources (before this: `tags.service`, else `php`).
+- Added: every event carries `sdkVersion` (`Talaria\Sdk::VERSION`), stored as `events.sdk_version`.
+- Fixed: phpstan config still excluded the removed `src/Client.php`; nullsafe calls on Guzzle responses removed.
 - Removed (greenfield cleanup): the deprecated `Talaria\Client` alias (use `TalariaClient`), `enforceDefaultLevel` and its getter and setter, and automatic `ip` (REMOTE_ADDR) collection in the runtime context.
 - Changed: `guzzlehttp/guzzle` now allows `^7.0 || ^8.0`; error responses are read through `BadResponseException` (Guzzle 8 removed `hasResponse()`).
 

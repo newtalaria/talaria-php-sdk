@@ -61,8 +61,8 @@ final class AnalyticsTransport implements AnalyticsTransportInterface
             $body = '';
             if ($e instanceof \GuzzleHttp\Exception\BadResponseException) {
                 $response = $e->getResponse();
-                $status = $response?->getStatusCode();
-                $body = (string) ($response?->getBody() ?? '');
+                $status = $response->getStatusCode();
+                $body = (string) $response->getBody();
             }
             $parsed = IngestError::parse($body);
             $detail = self::formatErrorDetail($body, $parsed);
