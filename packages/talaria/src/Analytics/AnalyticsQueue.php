@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Talaria\Analytics;
 
 use Talaria\Exception\TransportException;
+use Talaria\Transport\PartialRetry;
 
 /**
  * In-memory queue that drains via /v1/analytics on size or age thresholds.
@@ -72,7 +73,19 @@ final class AnalyticsQueue
                 $events = array_map(static fn (array $item) => $item['event'], $slice);
 
                 try {
-                    $this->transport->sendBatch($events);
+                    if ($this->transport instanceof ResponseAnalyticsTransportInterface) {
+                        $body = $this->transport->sendBatchForResponse($events);
+                        PartialRetry::runOrDefer(function () use ($body, $events): void {
+                            PartialRetry::retryRefused(
+                            $events,
+                            $body,
+                            fn(array $items): ?array => $this->transport->sendBatchForResponse($items),
+                            $this->onError,
+                        );
+                        });;
+                    } else {
+                        $this->transport->sendBatch($events);
+                    }
                 } catch (TransportException $e) {
                     if ($this->onError !== null) {
                         ($this->onError)($e);

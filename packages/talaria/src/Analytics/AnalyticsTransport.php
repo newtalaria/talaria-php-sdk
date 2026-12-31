@@ -16,7 +16,7 @@ use Talaria\Transport\IngestError;
  * Uses a dedicated Guzzle client — never the app HTTP stack — so ingest is
  * not recorded as a child span of the traced request.
  */
-final class AnalyticsTransport implements AnalyticsTransportInterface
+final class AnalyticsTransport implements AnalyticsTransportInterface, ResponseAnalyticsTransportInterface
 {
     private readonly ClientInterface $http;
 
@@ -37,8 +37,13 @@ final class AnalyticsTransport implements AnalyticsTransportInterface
      */
     public function sendBatch(array $events): void
     {
+        $this->sendBatchForResponse($events);
+    }
+
+    public function sendBatchForResponse(array $events): ?array
+    {
         if ($events === []) {
-            return;
+            return null;
         }
 
         $payload = [
@@ -84,7 +89,7 @@ final class AnalyticsTransport implements AnalyticsTransportInterface
 
         $status = $response->getStatusCode();
         if ($status >= 200 && $status < 300) {
-            return;
+            return \Talaria\Transport\PartialFailure::decodeBody((string) $response->getBody());
         }
 
         $body = (string) $response->getBody();

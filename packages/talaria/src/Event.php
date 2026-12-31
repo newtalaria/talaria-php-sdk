@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Talaria;
 
+use Talaria\Transport\PartialFailure;
+
 /**
  * In-memory event ready to serialize as IngestEventInput.
  */
@@ -52,6 +54,8 @@ final class Event
     public function toWire(): array
     {
         $wire = [
+            // Stable across retries so a resend is deduplicated by the server.
+            'eventId' => PartialFailure::clientEventId($this),
             'message' => $this->message,
             'level' => $this->level->value,
             'eventType' => $this->eventType ?? $this->level->toEventType(),

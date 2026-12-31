@@ -13,7 +13,7 @@ use Talaria\Exception\TransportException;
 /**
  * HTTP transport for /v1/events batch ingest.
  */
-final class ServerpodHttpTransport implements TransportInterface, \Talaria\Flags\FlagsHttpClient
+final class ServerpodHttpTransport implements TransportInterface, ResponseTransportInterface, \Talaria\Flags\FlagsHttpClient
 {
     private readonly ClientInterface $http;
 
@@ -34,8 +34,13 @@ final class ServerpodHttpTransport implements TransportInterface, \Talaria\Flags
      */
     public function sendBatch(array $events): void
     {
+        $this->sendBatchForResponse($events);
+    }
+
+    public function sendBatchForResponse(array $events): ?array
+    {
         if ($events === []) {
-            return;
+            return null;
         }
 
         $payload = [
@@ -78,7 +83,7 @@ final class ServerpodHttpTransport implements TransportInterface, \Talaria\Flags
 
         $status = $response->getStatusCode();
         if ($status >= 200 && $status < 300) {
-            return;
+            return PartialFailure::decodeBody((string) $response->getBody());
         }
 
         $body = (string) $response->getBody();
