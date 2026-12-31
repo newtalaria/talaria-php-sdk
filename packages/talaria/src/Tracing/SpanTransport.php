@@ -16,7 +16,7 @@ use Talaria\Transport\IngestError;
  * Uses a dedicated Guzzle client — never the app HTTP stack — so ingest is
  * not recorded as a child span of the traced request.
  */
-final class SpanTransport implements SpanTransportInterface
+final class SpanTransport implements SpanTransportInterface, ResponseSpanTransportInterface
 {
     private readonly ClientInterface $http;
 
@@ -37,8 +37,13 @@ final class SpanTransport implements SpanTransportInterface
      */
     public function sendBatch(array $spans): void
     {
+        $this->sendBatchForResponse($spans);
+    }
+
+    public function sendBatchForResponse(array $spans): ?array
+    {
         if ($spans === []) {
-            return;
+            return null;
         }
 
         $payload = [
@@ -81,7 +86,7 @@ final class SpanTransport implements SpanTransportInterface
 
         $status = $response->getStatusCode();
         if ($status >= 200 && $status < 300) {
-            return;
+            return \Talaria\Transport\PartialFailure::decodeBody((string) $response->getBody());
         }
 
         $body = (string) $response->getBody();

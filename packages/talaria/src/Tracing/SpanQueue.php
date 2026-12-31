@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Talaria\Tracing;
 
 use Talaria\Exception\TransportException;
+use Talaria\Transport\PartialRetry;
 
 /**
  * In-memory queue that drains via /v1/spans on size or age thresholds.
@@ -69,7 +70,19 @@ final class SpanQueue
             return;
         }
         try {
-            $this->transport->sendBatch(array_values($spans));
+            if ($this->transport instanceof ResponseSpanTransportInterface) {
+                $body = $this->transport->sendBatchForResponse(array_values($spans));
+                PartialRetry::runOrDefer(function () use ($body, $spans): void {
+                    PartialRetry::retryRefused(
+                        array_values($spans),
+                        $body,
+                        fn (array $items): ?array => $this->transport->sendBatchForResponse($items),
+                        $this->onError,
+                    );
+                });
+            } else {
+                $this->transport->sendBatch(array_values($spans));
+            }
         } catch (TransportException $e) {
             if ($this->onError !== null) {
                 ($this->onError)($e);
@@ -96,7 +109,19 @@ final class SpanQueue
                 $spans = array_map(static fn (array $item) => $item['span'], $slice);
 
                 try {
-                    $this->transport->sendBatch($spans);
+                    if ($this->transport instanceof ResponseSpanTransportInterface) {
+                        $body = $this->transport->sendBatchForResponse($spans);
+                        PartialRetry::runOrDefer(function () use ($body, $spans): void {
+                            PartialRetry::retryRefused(
+                                $spans,
+                                $body,
+                                fn (array $items): ?array => $this->transport->sendBatchForResponse($items),
+                                $this->onError,
+                            );
+                        });
+                    } else {
+                        $this->transport->sendBatch($spans);
+                    }
                 } catch (TransportException $e) {
                     if ($this->onError !== null) {
                         ($this->onError)($e);

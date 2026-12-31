@@ -220,6 +220,13 @@ JSON,
         self::assertStringNotContainsString('"input"', (string) $request->getBody());
         self::assertStringNotContainsString('__className__', (string) $request->getBody());
         self::assertStringNotContainsString('"environment"', (string) $request->getBody());
-        self::assertSame(rtrim($expected), (string) $request->getBody());
+        $actual = (string) $request->getBody();
+        if ($path === '/v1/events') {
+            // Every event carries a client eventId (32 hex chars) so a retry of
+            // an item refused inside a 200 is deduplicated by the server.
+            self::assertSame(1, preg_match('/^\{"events":\[\{"eventId":"([0-9a-f]{32})",/', $actual));
+            $actual = (string) preg_replace('/^\{"events":\[\{"eventId":"[0-9a-f]{32}",/', '{"events":[{', $actual);
+        }
+        self::assertSame(rtrim($expected), $actual);
     }
 }

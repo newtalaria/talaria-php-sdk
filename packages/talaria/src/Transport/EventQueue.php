@@ -15,6 +15,15 @@ use Talaria\Exception\TransportException;
  */
 final class EventQueue
 {
+    /**
+     * PHP is per request, so a refused item is retried inside the same flush,
+     * at most this many times, with a short backoff. Worst case adds about
+     * 0.9 s of waiting per flush (0.3 s + 0.6 s, each plus up to 20% jitter).
+     */
+    public const MAX_PARTIAL_RETRIES = 2;
+
+    private const PARTIAL_RETRY_BASE_MS = 300;
+
     /** @var list<array{event: Event, enqueuedAt: float}> */
     private array $buffer = [];
 
@@ -38,6 +47,11 @@ final class EventQueue
 
     public function enqueue(Event $event): void
     {
+        // One id per enqueue, not per object: the same Event object enqueued
+        // twice is two events. The clone keeps its id across retries.
+        // A clone is a new object, so it gets its own id; WeakMap entries are
+        // not copied by clone.
+        $event = clone $event;
         $this->buffer[] = [
             'event' => $event,
             'enqueuedAt' => ($this->clock)(),
@@ -62,7 +76,15 @@ final class EventQueue
                 $events = array_map(static fn (array $item) => $item['event'], $slice);
 
                 try {
-                    $this->transport->sendBatch($events);
+                    if ($this->transport instanceof ResponseTransportInterface) {
+                        $body = $this->transport->sendBatchForResponse($events);
+                    } else {
+                        $this->transport->sendBatch($events);
+                        $body = null;
+                    }
+                    PartialRetry::runOrDefer(function () use ($events, $body): void {
+                        $this->retryRefused($events, $body);
+                    });
                 } catch (TransportException $e) {
                     if ($this->onError !== null) {
                         ($this->onError)($e);
@@ -77,6 +99,46 @@ final class EventQueue
             }
         } finally {
             $this->draining = false;
+        }
+    }
+
+    /**
+     * Resends only the items refused for a temporary reason inside a 200.
+     * Accepted items are never resent; permanent refusals are dropped.
+     * Any error on a retry drops the remaining refused items (no loop).
+     *
+     * @param list<Event> $events
+     * @param array<string, mixed>|null $body
+     */
+    private function retryRefused(array $events, ?array $body): void
+    {
+        for ($attempt = 1; $attempt <= self::MAX_PARTIAL_RETRIES; $attempt++) {
+            $indexes = PartialFailure::temporaryRefusedIndexes($body, count($events));
+            if ($indexes === null || $indexes === []) {
+                return;
+            }
+            $events = array_map(static fn(int $i) => $events[$i], $indexes);
+            $baseMs = self::PARTIAL_RETRY_BASE_MS * (2 ** ($attempt - 1));
+            $waitMs = $baseMs + (int) (mt_rand() / mt_getrandmax() * 0.2 * $baseMs);
+            PartialRetry::sleepBeforeRetry($waitMs);
+            try {
+                if (!$this->transport instanceof ResponseTransportInterface) {
+                    return;
+                }
+                $body = $this->transport->sendBatchForResponse($events);
+            } catch (TransportException $e) {
+                if ($this->onError !== null) {
+                    ($this->onError)($e);
+                }
+
+                return;
+            } catch (\Throwable $e) {
+                if ($this->onError !== null) {
+                    ($this->onError)(new TransportException('Talaria batch send failed: ' . $e->getMessage(), null, $e));
+                }
+
+                return;
+            }
         }
     }
 
