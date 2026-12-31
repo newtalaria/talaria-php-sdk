@@ -191,4 +191,72 @@ final class PartialFailureTest extends TestCase
         self::assertSame(2, $t->calls);
         self::assertSame($t->sentIds[0][0], $t->sentIds[1][0]);
     }
+
+    public function testHttpFlushAfterOutputDefersRetryUntilShutdown(): void
+    {
+        $output = $this->runCgiFixture('mid');
+        self::assertStringContainsString('after-output headers_sent=1', $output);
+        self::assertStringContainsString('after-output canWaitNow=0', $output);
+        self::assertStringContainsString('after-flush calls=1', $output);
+        self::assertMatchesRegularExpression('/after-flush elapsed=0\.\d+/', $output);
+        self::assertStringContainsString('after-deferred calls=2', $output);
+        self::assertDoesNotMatchRegularExpression('/after-flush elapsed=[1-9]/', $output);
+    }
+
+    public function testHttpShutdownFlushStillSendsRetries(): void
+    {
+        $output = $this->runCgiFixture('shutdown');
+        self::assertStringContainsString('queued', $output);
+        self::assertStringContainsString('after-deferred calls=2', $output);
+    }
+
+    private function runCgiFixture(string $mode): string
+    {
+        $cgi = $this->phpCgiBinary();
+        if ($cgi === null) {
+            self::markTestSkipped('php-cgi is required to exercise non-CLI retry deferral');
+        }
+
+        $script = __DIR__ . '/fixtures/partial-retry-http.php';
+        $command = [
+            $cgi,
+            '-d', 'output_buffering=0',
+            '-d', 'implicit_flush=1',
+            '-q',
+            $script,
+        ];
+        $spec = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+        $env = getenv();
+        if (!is_array($env)) {
+            $env = [];
+        }
+        $env['TALARIA_RETRY_MODE'] = $mode;
+        $process = proc_open($command, $spec, $pipes, null, $env);
+        self::assertNotFalse($process);
+        $stdout = stream_get_contents($pipes[1]);
+        $stderr = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $status = proc_close($process);
+        self::assertSame(0, $status, (string) $stderr . (string) $stdout);
+
+        return (string) $stdout;
+    }
+
+    private function phpCgiBinary(): ?string
+    {
+        $candidates = [
+            dirname(PHP_BINARY) . DIRECTORY_SEPARATOR . 'php-cgi',
+            'php-cgi',
+        ];
+        foreach ($candidates as $candidate) {
+            if ($candidate !== 'php-cgi' && is_executable($candidate)) {
+                return $candidate;
+            }
+        }
+
+        $which = trim((string) shell_exec('command -v php-cgi 2>/dev/null'));
+
+        return $which !== '' && is_executable($which) ? $which : null;
+    }
 }

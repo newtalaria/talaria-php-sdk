@@ -74,12 +74,12 @@ final class SpanQueue
                 $body = $this->transport->sendBatchForResponse(array_values($spans));
                 PartialRetry::runOrDefer(function () use ($body, $spans): void {
                     PartialRetry::retryRefused(
-                    array_values($spans),
-                    $body,
-                    fn(array $items): ?array => $this->transport->sendBatchForResponse($items),
-                    $this->onError,
-                );
-                });;
+                        array_values($spans),
+                        $body,
+                        fn (array $items): ?array => $this->transport->sendBatchForResponse($items),
+                        $this->onError,
+                    );
+                });
             } else {
                 $this->transport->sendBatch(array_values($spans));
             }
@@ -113,12 +113,12 @@ final class SpanQueue
                         $body = $this->transport->sendBatchForResponse($spans);
                         PartialRetry::runOrDefer(function () use ($body, $spans): void {
                             PartialRetry::retryRefused(
-                            $spans,
-                            $body,
-                            fn(array $items): ?array => $this->transport->sendBatchForResponse($items),
-                            $this->onError,
-                        );
-                        });;
+                                $spans,
+                                $body,
+                                fn (array $items): ?array => $this->transport->sendBatchForResponse($items),
+                                $this->onError,
+                            );
+                        });
                     } else {
                         $this->transport->sendBatch($spans);
                     }

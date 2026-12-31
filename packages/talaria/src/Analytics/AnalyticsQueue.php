@@ -77,12 +77,12 @@ final class AnalyticsQueue
                         $body = $this->transport->sendBatchForResponse($events);
                         PartialRetry::runOrDefer(function () use ($body, $events): void {
                             PartialRetry::retryRefused(
-                            $events,
-                            $body,
-                            fn(array $items): ?array => $this->transport->sendBatchForResponse($items),
-                            $this->onError,
-                        );
-                        });;
+                                $events,
+                                $body,
+                                fn (array $items): ?array => $this->transport->sendBatchForResponse($items),
+                                $this->onError,
+                            );
+                        });
                     } else {
                         $this->transport->sendBatch($events);
                     }

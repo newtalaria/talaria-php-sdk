@@ -22,19 +22,20 @@ final class PartialRetry
     private static bool $runningDeferred = false;
 
     /**
-     * True when waiting here cannot delay a visitor: CLI, or the HTTP
-     * response has already been sent (shutdown flush, after output).
+     * True when a retry may run here without holding a visitor: CLI, or
+     * deferred work that already finished the HTTP response.
+     *
+     * headers_sent() is not enough. On PHP-FPM a page that has started
+     * streaming still has the visitor waiting, so HTTP retries always
+     * wait for shutdown unless that deferred path is already running.
      */
     public static function canWaitNow(): bool
     {
         if (self::$runningDeferred) {
             return true;
         }
-        if (\PHP_SAPI === 'cli' || \PHP_SAPI === 'phpdbg') {
-            return true;
-        }
 
-        return headers_sent();
+        return \PHP_SAPI === 'cli' || \PHP_SAPI === 'phpdbg';
     }
 
     /**
@@ -52,21 +53,23 @@ final class PartialRetry
             return;
         }
         self::$deferred[] = $retry;
-        if (!self::$shutdownRegistered) {
-            self::$shutdownRegistered = true;
-            register_shutdown_function(self::runDeferred(...));
-        }
+        self::registerShutdown();
     }
 
     /**
      * Sleeps before a retry only when the wait cannot hold a visitor's
-     * response open: CLI, or a SAPI with fastcgi_finish_request (the
-     * deferred path calls it first). Elsewhere (built-in server, mod_php)
-     * the connection stays open until shutdown ends, so retries go at once.
+     * response open: CLI, or deferred work after fastcgi_finish_request.
+     * Elsewhere (built-in server, mod_php) the connection stays open until
+     * shutdown ends, so retries go at once.
      */
     public static function sleepBeforeRetry(int $waitMs): void
     {
-        if (\PHP_SAPI === 'cli' || \PHP_SAPI === 'phpdbg' || \function_exists('fastcgi_finish_request')) {
+        if (\PHP_SAPI === 'cli' || \PHP_SAPI === 'phpdbg') {
+            usleep($waitMs * 1000);
+
+            return;
+        }
+        if (self::$runningDeferred && \function_exists('fastcgi_finish_request')) {
             usleep($waitMs * 1000);
         }
     }
@@ -74,6 +77,9 @@ final class PartialRetry
     /** Sends deferred retries, after finishing the response when possible. */
     public static function runDeferred(): void
     {
+        // Allow a later shutdown flush to register again. A shutdown
+        // function registered during shutdown still runs.
+        self::$shutdownRegistered = false;
         if (self::$deferred === []) {
             return;
         }
@@ -94,6 +100,15 @@ final class PartialRetry
         } finally {
             self::$runningDeferred = false;
         }
+    }
+
+    private static function registerShutdown(): void
+    {
+        if (self::$shutdownRegistered) {
+            return;
+        }
+        self::$shutdownRegistered = true;
+        register_shutdown_function(self::runDeferred(...));
     }
 
     /**
